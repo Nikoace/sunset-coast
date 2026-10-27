@@ -5,62 +5,207 @@ import { box, carModel, material } from './models';
 import { sign } from './world';
 
 function makeBird() {
-  const bird = new T.Group(); const body = new T.Mesh(new T.SphereGeometry(0.3, 6, 4), material('#e6ddc5')); body.scale.set(0.65, 0.6, 2); bird.add(body);
-  for (const side of [-1, 1]) { const wing = box(1.5, 0.08, 0.4, '#ede5cd', side * 0.8, 0, 0); wing.userData.side = side; bird.add(wing); } return bird;
+  const bird = new T.Group();
+  const body = new T.Mesh(new T.SphereGeometry(0.3, 6, 4), material('#e6ddc5'));
+  body.scale.set(0.65, 0.6, 2);
+  bird.add(body);
+  for (const side of [-1, 1]) {
+    const wing = box(1.5, 0.08, 0.4, '#ede5cd', side * 0.8, 0, 0);
+    wing.userData.side = side;
+    bird.add(wing);
+  }
+  return bird;
 }
 function makeDolphin() {
-  const dolphin = new T.Group(); const body = new T.Mesh(new T.SphereGeometry(1, 10, 6), material('#789895')); body.scale.set(0.55, 0.6, 1.8); dolphin.add(body);
-  const fin = new T.Mesh(new T.ConeGeometry(0.45, 0.9, 3), material('#648a8a')); fin.position.y = 0.6; dolphin.add(fin); dolphin.add(box(1.6, 0.1, 0.45, '#648a8a', 0, -0.1, -1.6)); return dolphin;
+  const dolphin = new T.Group();
+  const body = new T.Mesh(new T.SphereGeometry(1, 10, 6), material('#789895'));
+  body.scale.set(0.55, 0.6, 1.8);
+  dolphin.add(body);
+  const fin = new T.Mesh(new T.ConeGeometry(0.45, 0.9, 3), material('#648a8a'));
+  fin.position.y = 0.6;
+  dolphin.add(fin);
+  dolphin.add(box(1.6, 0.1, 0.45, '#648a8a', 0, -0.1, -1.6));
+  return dolphin;
 }
 function makeBoat() {
-  const boat = new T.Group(); const hull = new T.Mesh(new T.CylinderGeometry(2, 1.2, 1.1, 6), material('#cfaa7f')); hull.scale.z = 2.7; hull.position.y = 0.15; boat.add(hull); boat.add(box(0.15, 13, 0.15, '#a58c6d', 0, 6));
-  const sailGeo = new T.BufferGeometry(); sailGeo.setAttribute('position', new T.Float32BufferAttribute([0, 12, 0, 0, 1.8, 0, 0, 1.8, 6.5], 3)); sailGeo.computeVertexNormals(); boat.add(new T.Mesh(sailGeo, new T.MeshStandardMaterial({ color: '#f0dfb3', side: T.DoubleSide, roughness: 1 }))); return boat;
+  const boat = new T.Group();
+  const hull = new T.Mesh(new T.CylinderGeometry(2, 1.2, 1.1, 6), material('#cfaa7f'));
+  hull.scale.z = 2.7;
+  hull.position.y = 0.15;
+  boat.add(hull);
+  boat.add(box(0.15, 13, 0.15, '#a58c6d', 0, 6));
+  const sailGeo = new T.BufferGeometry();
+  sailGeo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute([0, 12, 0, 0, 1.8, 0, 0, 1.8, 6.5], 3),
+  );
+  sailGeo.computeVertexNormals();
+  boat.add(
+    new T.Mesh(
+      sailGeo,
+      new T.MeshStandardMaterial({ color: '#f0dfb3', side: T.DoubleSide, roughness: 1 }),
+    ),
+  );
+  return boat;
 }
 function makeCoffee() {
-  const group = new T.Group(), van = carModel('#b9c7a8'); van.scale.set(1.4, 1.3, 1.4); group.add(van);
+  const group = new T.Group(),
+    van = carModel('#b9c7a8');
+  van.scale.set(1.4, 1.3, 1.4);
+  group.add(van);
   group.add(box(0.1, 0.2, 4, '#685e50', 1.5, 1.4), box(2.2, 0.12, 4.2, '#c69669', 2.1, 2.9));
-  const board = sign('海风咖啡', 'SLOW BREW · NO RUSH', 3); board.position.set(-3, 0, 0); group.add(board);
-  const table = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 0.12, 12), material('#bda581')); table.position.set(4, 1, 1); group.add(table); group.add(box(0.12, 1, 0.12, '#6c7764', 4, 0.5, 1));
-  const cup = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 12), material('#f0dfbf')); cup.position.set(4, 1.2, 1); group.add(cup);
-  for (let i = 0; i < 5; i++) { const steam = new T.Mesh(new T.SphereGeometry(0.1, 6, 4), new T.MeshBasicMaterial({ color: '#f9ecce', transparent: true, opacity: 0.25, depthWrite: false })); steam.name = 'steam'; steam.userData.phase = i; group.add(steam); } return group;
+  const board = sign('海风咖啡', 'SLOW BREW · NO RUSH', 3);
+  board.position.set(-3, 0, 0);
+  board.rotation.y = Math.PI;
+  group.add(board);
+  const table = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 0.12, 12), material('#bda581'));
+  table.position.set(4, 1, 1);
+  group.add(table);
+  group.add(box(0.12, 1, 0.12, '#6c7764', 4, 0.5, 1));
+  const cup = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 12), material('#f0dfbf'));
+  cup.position.set(4, 1.2, 1);
+  group.add(cup);
+  for (let i = 0; i < 5; i++) {
+    const steam = new T.Mesh(
+      new T.SphereGeometry(0.1, 6, 4),
+      new T.MeshBasicMaterial({
+        color: '#f9ecce',
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+      }),
+    );
+    steam.name = 'steam';
+    steam.userData.phase = i;
+    group.add(steam);
+  }
+  return group;
 }
 export class EventVisuals {
   private pool = new Map<EventKind, T.Group>();
   private current: Encounter | null = null;
   private group?: T.Group;
-  constructor(private scene: T.Scene, private road: Road) {}
+  constructor(
+    private scene: T.Scene,
+    private road: Road,
+  ) {}
   sync(event: Encounter | null) {
     if (event === this.current) return;
     if (this.group) this.group.visible = false;
-    this.current = event; this.group = undefined;
+    this.current = event;
+    this.group = undefined;
     if (!event) return;
     if (!this.pool.has(event.kind)) {
       const group = new T.Group();
-      if (event.kind === 'birds') for (let i = 0; i < 9; i++) { const bird = makeBird(); bird.userData.index = i; group.add(bird); }
-      if (event.kind === 'dolphins') for (let i = 0; i < 3; i++) { const dolphin = makeDolphin(); dolphin.userData.index = i; group.add(dolphin); }
+      if (event.kind === 'birds')
+        for (let i = 0; i < 9; i++) {
+          const bird = makeBird();
+          bird.userData.index = i;
+          group.add(bird);
+        }
+      if (event.kind === 'dolphins')
+        for (let i = 0; i < 3; i++) {
+          const dolphin = makeDolphin();
+          dolphin.userData.index = i;
+          group.add(dolphin);
+        }
       if (event.kind === 'sailboat') group.add(makeBoat());
-      if (event.kind === 'coffee') group.add(makeCoffee());
-      if (event.kind === 'lookout') { group.add(sign('灯塔观景位', 'LET THE SEA KEEP YOU COMPANY', 3.5)); group.add(box(5, 0.15, 5, '#b9a88a', 4, 0.1, 0)); }
-      this.pool.set(event.kind, group); this.scene.add(group);
+      if (event.kind === 'coffee') {
+        const coffee = makeCoffee();
+        coffee.position.x = 4;
+        group.add(coffee);
+      }
+      if (event.kind === 'lookout') {
+        const board = sign('灯塔观景位', 'LET THE SEA KEEP YOU COMPANY', 3.5);
+        board.rotation.y = Math.PI;
+        board.position.x = 5;
+        group.add(board);
+        group.add(box(5, 0.15, 5, '#b9a88a', 4, 0.1, 0));
+      }
+      this.pool.set(event.kind, group);
+      this.scene.add(group);
     }
-    this.group = this.pool.get(event.kind)!; this.group.visible = true; this.group.position.copy(event.position);
-    const sample = this.road.sample(event.anchorDistance); this.group.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
+    this.group = this.pool.get(event.kind)!;
+    this.group.visible = true;
+    this.group.position.copy(event.position);
+    const sample = this.road.sample(event.anchorDistance);
+    this.group.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
   }
   update(time: number) {
     if (!this.group || !this.current) return;
-    const kind = this.current.kind, age = this.current.age;
-    if (kind === 'birds') this.group.children.forEach((bird, i) => {
-      bird.position.set(Math.sin(age * 0.13) * 16 + i * 2.8 - 12, 11 + Math.sin(i) * 2, age * 2 - 40 + Math.abs(i - 4) * 2);
-      bird.children.slice(1).forEach(wing => { wing.rotation.z = Math.sin(time * 4 + i) * 0.4 * wing.userData.side; });
-    });
-    if (kind === 'dolphins') this.group.children.forEach((dolphin, i) => { const phase = age * 1.3 + i * 1.8; dolphin.position.set(i * 6, Math.sin(phase) * 2 - 0.4, Math.cos(age * 0.2) * 9 + i * 3); dolphin.rotation.x = Math.cos(phase) * 0.8; });
-    if (kind === 'sailboat') { this.group.children[0].position.z = age * 0.5; this.group.children[0].rotation.z = Math.sin(time * 0.6) * 0.06; }
-    if (kind === 'coffee') this.group.traverse(obj => { if (obj.name === 'steam') { const phase = (time * 0.4 + obj.userData.phase * 0.2) % 1; obj.position.set(4 + Math.sin(phase * 5) * 0.1, 1.4 + phase * 0.8, 1); obj.scale.setScalar(0.6 + phase * 1.2); (obj as T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>).material.opacity = (1 - phase) * 0.3; } });
+    const kind = this.current.kind,
+      age = this.current.age;
+    if (kind === 'birds')
+      this.group.children.forEach((bird, i) => {
+        bird.position.set(
+          Math.sin(age * 0.13) * 16 + i * 2.8 - 12,
+          11 + Math.sin(i) * 2,
+          age * 2 - 40 + Math.abs(i - 4) * 2,
+        );
+        bird.children.slice(1).forEach((wing) => {
+          wing.rotation.z = Math.sin(time * 4 + i) * 0.4 * wing.userData.side;
+        });
+      });
+    if (kind === 'dolphins')
+      this.group.children.forEach((dolphin, i) => {
+        const phase = age * 1.3 + i * 1.8;
+        dolphin.position.set(i * 6, Math.sin(phase) * 2 - 0.4, Math.cos(age * 0.2) * 9 + i * 3);
+        dolphin.rotation.x = Math.cos(phase) * 0.8;
+      });
+    if (kind === 'sailboat') {
+      this.group.children[0].position.z = age * 0.5;
+      this.group.children[0].rotation.z = Math.sin(time * 0.6) * 0.06;
+    }
+    if (kind === 'coffee')
+      this.group.traverse((obj) => {
+        if (obj.name === 'steam') {
+          const phase = (time * 0.4 + obj.userData.phase * 0.2) % 1;
+          obj.position.set(4 + Math.sin(phase * 5) * 0.1, 1.4 + phase * 0.8, 1);
+          obj.scale.setScalar(0.6 + phase * 1.2);
+          (obj as T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>).material.opacity =
+            (1 - phase) * 0.3;
+        }
+      });
   }
   visible(camera: T.Camera) {
     if (!this.group) return false;
-    const point = this.group.position.clone(); point.y += this.current?.kind === 'birds' ? 12 : 2;
-    const distance = point.distanceTo(camera.position); point.project(camera);
-    return distance < 500 && point.z > -1 && point.z < 1 && Math.abs(point.x) < 1.35 && Math.abs(point.y) < 1.35;
+    const point = this.group.position.clone();
+    point.y += this.current?.kind === 'birds' ? 12 : 2;
+    const distance = point.distanceTo(camera.position);
+    point.project(camera);
+    return (
+      distance < 500 &&
+      point.z > -1 &&
+      point.z < 1 &&
+      Math.abs(point.x) < 1.35 &&
+      Math.abs(point.y) < 1.35
+    );
+  }
+  restView(time: number) {
+    if (!this.current) return null;
+    const road = this.road.sample(this.current.anchorDistance),
+      p = this.current.position;
+    if (this.current.kind === 'coffee') {
+      const table = p
+        .clone()
+        .addScaledVector(road.right, 8)
+        .addScaledVector(road.tangent, 1)
+        .setY(1.25);
+      return {
+        position: table
+          .clone()
+          .addScaledVector(road.right, -2.2)
+          .addScaledVector(road.tangent, 1.1 + Math.sin(time * 0.12) * 0.08)
+          .setY(2.05),
+        target: table.clone().addScaledVector(road.right, 0.3).setY(1.55),
+      };
+    }
+    return {
+      position: p
+        .clone()
+        .addScaledVector(road.tangent, Math.sin(time * 0.08) * 2)
+        .setY(3.6),
+      target: p.clone().addScaledVector(road.right, 100).setY(2),
+    };
   }
 }

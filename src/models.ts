@@ -2,11 +2,16 @@ import * as T from 'three';
 const materials = new Map<string, T.MeshStandardMaterial>();
 export function material(color: string, roughness = 0.85) {
   const key = `${color}:${roughness}`;
-  if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, roughness, flatShading: true }));
+  if (!materials.has(key))
+    materials.set(key, new T.MeshStandardMaterial({ color, roughness, flatShading: true }));
   return materials.get(key)!;
 }
 export function box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0) {
-  const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), material(color)); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; return mesh;
+  const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), material(color));
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 export function carModel(color = '#d7b278') {
   const car = new T.Group();
@@ -14,13 +19,23 @@ export function carModel(color = '#d7b278') {
   car.add(box(1.62, 0.75, 1.9, color, 0, 1.35, -0.25));
   car.add(box(1.48, 0.48, 1.91, '#547278', 0, 1.42, -0.25));
   car.add(box(1.64, 0.13, 2.02, color, 0, 1.79, -0.25));
-  car.add(box(1.68, 0.15, 0.2, '#d7c9b0', 0, 0.55, 2.06), box(1.68, 0.15, 0.2, '#d7c9b0', 0, 0.55, -2.06));
+  car.add(
+    box(1.68, 0.15, 0.2, '#d7c9b0', 0, 0.55, 2.06),
+    box(1.68, 0.15, 0.2, '#d7c9b0', 0, 0.55, -2.06),
+  );
   const wheels: T.Mesh[] = [];
-  for (const x of [-0.94, 0.94]) for (const z of [-1.27, 1.3]) {
-    const wheel = new T.Mesh(new T.CylinderGeometry(0.38, 0.38, 0.24, 12), material('#303d3b'));
-    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.43, z); car.add(wheel); wheels.push(wheel);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 0.25, 10), material('#baa990')); hub.rotation.z = Math.PI / 2; hub.position.copy(wheel.position); car.add(hub);
-  }
+  for (const x of [-0.94, 0.94])
+    for (const z of [-1.27, 1.3]) {
+      const wheel = new T.Mesh(new T.CylinderGeometry(0.38, 0.38, 0.24, 12), material('#303d3b'));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, 0.43, z);
+      car.add(wheel);
+      wheels.push(wheel);
+      const hub = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 0.25, 10), material('#baa990'));
+      hub.rotation.z = Math.PI / 2;
+      hub.position.copy(wheel.position);
+      car.add(hub);
+    }
   for (const x of [-0.62, 0.62]) {
     car.add(box(0.38, 0.2, 0.06, '#fff0bd', x, 0.85, 2.08));
     car.add(box(0.35, 0.16, 0.06, '#be745a', x, 0.85, -2.08));

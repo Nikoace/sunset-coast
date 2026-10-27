@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write src tests index.html package.json tsconfig.json README.md docs"
   },
   "dependencies": {
     "seedrandom": "^3.0.5",
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@types/seedrandom": "^3.0.8",
     "@types/three": "^0.180.0",
+    "prettier": "^3.9.10",
     "typescript": "^5.9.3",
     "vite": "^8.3.5",
     "vitest": "^4.1.12"
