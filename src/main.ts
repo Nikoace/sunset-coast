@@ -16,8 +16,8 @@ import './style.css';
 function boot() {
   const road = new Road(),
     vehicle = new Vehicle(road),
-    world = new World(road),
     rig = new CameraRig(),
+    world = new World(road, rig.camera),
     sound = new Ambience(),
     prefs = preferences();
   const renderer = new T.WebGLRenderer({
@@ -32,6 +32,7 @@ function boot() {
   const car = carModel(),
     contactShadow = carContactShadow();
   world.scene.add(car, contactShadow, rig.camera);
+  world.shadows.register(world.scene);
   const params = new URLSearchParams(location.search),
     debug = import.meta.env.DEV && params.has('debug');
   const scheduler = new EventScheduler(
@@ -40,7 +41,7 @@ function boot() {
     debug && params.get('events') === 'fast' ? 12 : 1,
   );
   scheduler.setEnabled(prefs.events);
-  const eventVisuals = new EventVisuals(world.scene, road);
+  const eventVisuals = new EventVisuals(world.scene, road, (root) => world.shadows.register(root));
   let mode: AppMode = 'start',
     cruise = false,
     settingsReturn: AppMode = 'paused',
@@ -142,6 +143,7 @@ function boot() {
     world.quality(prefs.quality);
     rig.camera.aspect = innerWidth / innerHeight;
     rig.camera.updateProjectionMatrix();
+    world.shadows.resize();
   }
   window.addEventListener('resize', resize);
   const loseFocus = () => {
@@ -245,7 +247,7 @@ function boot() {
       wheel.rotation.x = state.distance / CONFIG.vehicle.wheelRadius;
     const restView = mode === 'rest' ? eventVisuals.restView(time) : null;
     rig.update(state, prefs.camera, dt, restView);
-    world.update(mode === 'paused' ? 0 : dt, state.position);
+    world.update(mode === 'paused' ? 0 : dt);
     sound.update(mode === 'driving' ? state.speed : 0, time);
     eventVisuals.sync(scheduler.active);
     eventVisuals.update(time);

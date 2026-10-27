@@ -25,6 +25,7 @@ export const CONFIG = {
     wheelRadius: 0.38,
   },
   cruise: { speed: 12.5, lookAhead: 15 },
+  shadows: { distance: 220, mapSize: 1024, intensity: 0.72, direction: [150, 250, 180] },
   events: { first: [20, 40], interval: [60, 120], retry: 5, ahead: [180, 300] },
   palette: {
     road: '#777b79',

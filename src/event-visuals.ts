@@ -3,6 +3,7 @@ import { type Encounter, type EventKind } from './events';
 import { Road } from './road';
 import { box, carModel, material } from './models';
 import { sign } from './world';
+import { GroundContacts, enableObjectShadows } from './shadows';
 
 function makeBird() {
   const bird = new T.Group();
@@ -88,6 +89,7 @@ export class EventVisuals {
   constructor(
     private scene: T.Scene,
     private road: Road,
+    private registerShadows: (root: T.Object3D) => void = () => {},
   ) {}
   sync(event: Encounter | null) {
     if (event === this.current) return;
@@ -122,12 +124,24 @@ export class EventVisuals {
         group.add(board);
         group.add(box(5, 0.15, 5, '#b9a88a', 4, 0.1, 0));
       }
+      enableObjectShadows(group);
+      if (event.interactive) {
+        const contacts = new GroundContacts();
+        contacts.quality('eco');
+        if (event.kind === 'coffee') {
+          contacts.add(new T.Vector3(4, 0, 0), 4, 7);
+          contacts.add(new T.Vector3(8, 0, 1), 2.2, 2.2);
+        } else contacts.add(new T.Vector3(5, 0, 0), 4, 1.5);
+        group.add(contacts.build());
+      }
+      this.registerShadows(group);
       this.pool.set(event.kind, group);
       this.scene.add(group);
     }
     this.group = this.pool.get(event.kind)!;
     this.group.visible = true;
     this.group.position.copy(event.position);
+    if (event.interactive) this.group.position.y = this.road.groundHeight(event.position);
     const sample = this.road.sample(event.anchorDistance);
     this.group.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
   }

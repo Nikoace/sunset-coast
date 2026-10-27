@@ -3,6 +3,7 @@ import seedrandom from 'seedrandom';
 import { Road } from './road';
 import { CONFIG, type Quality } from './config';
 import { box, material } from './models';
+import { SunShadows, GroundContacts, enableObjectShadows } from './shadows';
 
 function strip(road: Road, left: number, right: number, height: number, color: string) {
   const positions: number[] = [],
@@ -70,6 +71,7 @@ export function sign(text: string, subtitle: string, width = 4) {
     box(0.15, 3, 0.15, '#6a7666', -width * 0.32, 1.5),
     box(0.15, 3, 0.15, '#6a7666', width * 0.32, 1.5),
   );
+  enableObjectShadows(group);
   return group;
 }
 function lighthouse() {
@@ -97,34 +99,26 @@ function lighthouse() {
   const roof = new T.Mesh(new T.ConeGeometry(3.5, 2, 12), material('#6b7773'));
   roof.position.y = 24;
   group.add(roof);
+  enableObjectShadows(group);
   return group;
 }
 export class World {
   readonly scene = new T.Scene();
-  readonly sun: T.DirectionalLight;
+  readonly shadows: SunShadows;
+  private readonly contacts = new GroundContacts();
   private sea: T.ShaderMaterial;
   private clock = 0;
-  constructor(readonly road: Road) {
+  constructor(
+    readonly road: Road,
+    camera: T.PerspectiveCamera,
+  ) {
     const surface = CONFIG.surface;
     const s = this.scene,
       rand = seedrandom('sunset-coast-landscape-v1');
     s.background = new T.Color('#d3b5a8');
     s.fog = new T.Fog('#cdb8a8', 220, 1050);
     s.add(new T.HemisphereLight('#fff0ce', '#657e7a', 2.5));
-    this.sun = new T.DirectionalLight('#ffe1ad', 2.3);
-    this.sun.position.set(450, 600, 650);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -40;
-    this.sun.shadow.camera.right = 40;
-    this.sun.shadow.camera.top = 40;
-    this.sun.shadow.camera.bottom = -40;
-    // The following light is ~343 m from the car; avoid meter-scale depth bias.
-    this.sun.shadow.camera.near = 200;
-    this.sun.shadow.camera.far = 500;
-    this.sun.shadow.bias = -0.00005;
-    this.sun.shadow.normalBias = 0.01;
-    s.add(this.sun, this.sun.target);
+    this.shadows = new SunShadows(camera, s);
     const sky = new T.Mesh(
       new T.SphereGeometry(5000, 24, 16),
       new T.ShaderMaterial({
@@ -194,7 +188,7 @@ export class World {
       s.add(mesh);
       return mesh;
     };
-    batch(
+    const laneMarkings = batch(
       new T.BoxGeometry(0.13, 0.01, 4),
       '#ead9a5',
       Array.from({ length: Math.floor(road.length / 10) }, (_, i) => {
@@ -202,6 +196,7 @@ export class World {
         return { p: r.point.setY(0.06), rotation: Math.atan2(r.tangent.x, r.tangent.z) };
       }),
     );
+    laneMarkings.castShadow = false;
     const trunks = [],
       crowns = [],
       rocks = [],
@@ -214,12 +209,14 @@ export class World {
         region = road.region(distance),
         r = road.sample(distance, -(11 + rand() * (region === 'forest' ? 100 : 55))),
         height = 6 + rand() * 10;
+      r.point.y = road.groundHeight(r.point);
+      this.contacts.add(r.point, 3 + height * 0.1, 3 + height * 0.1);
       trunks.push({
-        p: r.point.clone().setY(height * 0.3),
+        p: r.point.clone().setY(r.point.y + height * 0.3),
         scale: new T.Vector3(0.6, height * 0.6, 0.6),
       });
       crowns.push({
-        p: r.point.clone().setY(height * 0.72),
+        p: r.point.clone().setY(r.point.y + height * 0.72),
         scale: new T.Vector3(height * 0.31, height, height * 0.31),
         rotation: rand() * 6,
       });
@@ -228,9 +225,12 @@ export class World {
     batch(new T.ConeGeometry(1, 1, 6), CONFIG.palette.pine, crowns);
     for (let i = 0; i < 180; i++) {
       const r = road.sample(rand() * road.length, 31 + rand() * 28);
+      r.point.y = road.groundHeight(r.point);
+      const scale = new T.Vector3(1 + rand() * 4, 1 + rand() * 2, 1 + rand() * 3);
+      this.contacts.add(r.point, scale.x * 2.3, scale.z * 2.3);
       rocks.push({
         p: r.point,
-        scale: new T.Vector3(1 + rand() * 4, 1 + rand() * 2, 1 + rand() * 3),
+        scale,
         rotation: rand() * 6,
       });
     }
@@ -239,16 +239,20 @@ export class World {
       if (road.bays.some((b) => Math.min(road.ahead(b, d), road.ahead(d, b)) < 22)) continue;
       const r = road.sample(d, 7.8),
         rot = Math.atan2(r.tangent.x, r.tangent.z);
-      railPosts.push({ p: r.point.clone().setY(0.62) });
-      rails.push({ p: r.point.clone().setY(1.1), rotation: rot });
+      r.point.y = road.groundHeight(r.point);
+      railPosts.push({ p: r.point.clone().setY(r.point.y + 0.6) });
+      rails.push({ p: r.point.clone().setY(r.point.y + 1.1), rotation: rot });
+      this.contacts.add(r.point, 0.8, 0.8, 0, 0.8);
     }
     batch(new T.BoxGeometry(0.18, 1.2, 0.18), '#c0bca5', railPosts);
     batch(new T.BoxGeometry(0.12, 0.14, 7.3), '#d1c5ab', rails);
     for (let d = 20; d < road.length; d += 65) {
       const r = road.sample(d, -7.5);
-      lightPosts.push({ p: r.point.clone().setY(3.5) });
+      r.point.y = road.groundHeight(r.point);
+      lightPosts.push({ p: r.point.clone().setY(r.point.y + 3.5) });
+      this.contacts.add(r.point, 1.2, 1.2);
       lightHeads.push({
-        p: r.point.clone().setY(7),
+        p: r.point.clone().setY(r.point.y + 7),
         rotation: Math.atan2(r.tangent.x, r.tangent.z),
       });
     }
@@ -260,6 +264,8 @@ export class World {
       bay.position.copy(r.point);
       bay.position.y = surface.bay.height - 0.04;
       bay.rotation.y = Math.atan2(r.tangent.x, r.tangent.z);
+      // This thin road extension receives shadows; casting creates self-shadow stripes.
+      bay.castShadow = false;
       s.add(bay);
       const bench = new T.Group();
       bench.add(
@@ -269,8 +275,10 @@ export class World {
         box(0.15, 0.7, 0.6, '#6f7865', 1, 0.35),
       );
       bench.position.copy(road.sample(d, 23).point);
+      bench.position.y = road.groundHeight(bench.position);
       bench.rotation.y = Math.atan2(r.right.x, r.right.z);
       s.add(bench);
+      this.contacts.add(bench.position, 4.2, 1.7, bench.rotation.y);
     }
     for (let i = 0; i < 15; i++) {
       const d = road.length * (0.385 + i * 0.011),
@@ -286,11 +294,16 @@ export class World {
       for (const x of [-w * 0.28, w * 0.28])
         house.add(box(1.5, 1.8, 0.05, '#eedbb0', x, h * 0.6, 4.53));
       house.position.copy(r.point);
+      house.position.y = road.groundHeight(house.position);
       house.rotation.y = Math.atan2(r.right.x, r.right.z);
+      enableObjectShadows(house);
+      this.contacts.add(house.position, w + 4, 13, house.rotation.y);
       s.add(house);
     }
     const tower = lighthouse();
     tower.position.copy(road.sample(road.length * 0.2, 39).point);
+    tower.position.y = road.groundHeight(tower.position);
+    this.contacts.add(tower.position, 10, 10);
     s.add(tower);
     for (let i = 0; i < 16; i++) {
       const angle = (i / 16) * Math.PI * 2,
@@ -305,16 +318,19 @@ export class World {
     const welcome = sign('慢岸 · 沿海公路', 'TAKE THE LONG WAY HOME');
     const r = road.sample(36, -9);
     welcome.position.copy(r.point);
+    welcome.position.y = road.groundHeight(welcome.position);
     welcome.rotation.y = Math.atan2(-r.tangent.x, -r.tangent.z);
     s.add(welcome);
+    this.contacts.add(welcome.position, 5, 1.5, welcome.rotation.y);
+    s.add(this.contacts.build());
+    this.shadows.register(s);
   }
   quality(quality: Quality) {
-    this.sun.castShadow = quality === 'standard';
+    this.contacts.quality(quality);
   }
-  update(dt: number, player: T.Vector3) {
+  update(dt: number) {
     this.clock += dt;
     this.sea.uniforms.time.value = this.clock;
-    this.sun.position.copy(player).add(new T.Vector3(150, 250, 180));
-    this.sun.target.position.copy(player);
+    this.shadows.update();
   }
 }
