@@ -1,0 +1,25 @@
+import * as T from 'three';
+import { Road } from './road';
+import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving';
+import { carModel, material } from './models';
+import { Input } from './input';
+const road = new Road(), vehicle = new Vehicle(road), scene = new T.Scene();
+scene.background = new T.Color('#e3b9a1'); scene.fog = new T.Fog('#e3b9a1', 100, 600);
+const renderer = new T.WebGLRenderer({ canvas: document.querySelector('#world')!, antialias: true });
+const camera = new T.PerspectiveCamera(55, 1, 0.1, 1300), car = carModel(); scene.add(car);
+scene.add(new T.HemisphereLight('#fff3d6', '#647f79', 3));
+const ground = new T.Mesh(new T.PlaneGeometry(2400,2400), material('#8d9b7c')); ground.rotation.x = -Math.PI/2; ground.position.y = -0.1; scene.add(ground);
+const surface = new T.Mesh(new T.TubeGeometry(road.curve, 900, 5.5, 3, true), material('#777b79')); surface.scale.y = 0.01; scene.add(surface);
+document.body.style.cssText = 'margin:0;overflow:hidden';
+document.querySelector('#app')!.innerHTML = '<div style="position:fixed;top:20px;left:20px;color:white;font:18px sans-serif">慢岸 · 基础驾驶　WASD 驾驶 / P 自动巡航</div>';
+let cruise = false;
+const input = new Input(key => { if(key === 'p') cruise = !cruise; if(key === 'r') vehicle.reset(); });
+const stepper = new FixedStepper(); let last = performance.now();
+function resize() { renderer.setSize(innerWidth,innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); } resize(); window.addEventListener('resize',resize);
+renderer.setAnimationLoop(now => {
+  const dt = Math.min((now-last)/1000,0.1); last=now;
+  stepper.advance(dt, fixed => { const selected=chooseInput(input.read(),cruise,cruiseInput(vehicle.state,road)); cruise=selected.cruise; vehicle.update(selected.input,fixed); });
+  const s=vehicle.state; car.position.copy(s.position); car.rotation.y=s.heading;
+  camera.position.set(s.position.x-Math.sin(s.heading)*11,5,s.position.z-Math.cos(s.heading)*11); camera.lookAt(s.position.x,1.5,s.position.z);
+  renderer.render(scene,camera);
+});
