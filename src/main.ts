@@ -11,9 +11,10 @@ import { UI, preferences, savePreferences, type AppMode } from './ui';
 import seedrandom from 'seedrandom';
 import { EventScheduler, type EventKind } from './events';
 import { EventVisuals } from './event-visuals';
+import { prepareGraphics } from './warmup';
 import './style.css';
 
-function boot() {
+async function boot() {
   const road = new Road(),
     vehicle = new Vehicle(road),
     rig = new CameraRig(),
@@ -42,6 +43,7 @@ function boot() {
   );
   scheduler.setEnabled(prefs.events);
   const eventVisuals = new EventVisuals(world.scene, road, (root) => world.shadows.register(root));
+  eventVisuals.prepare();
   let mode: AppMode = 'start',
     cruise = false,
     settingsReturn: AppMode = 'paused',
@@ -159,6 +161,10 @@ function boot() {
   });
   resize();
   ui.mode(mode);
+  rig.update(vehicle.state, prefs.camera, 0);
+  world.update(0);
+  await prepareGraphics(renderer, world.scene, rig.camera);
+  ui.ready();
   function simulate(fixed: number) {
     const selection = chooseInput(
       input.read(),
@@ -170,6 +176,14 @@ function boot() {
     scheduler.update(fixed, vehicle.state, false, eventVisuals.visible(rig.camera));
   }
   const frames: number[] = [];
+  const frameTimings = () => {
+    const sorted = [...frames].sort((a, b) => a - b);
+    return {
+      p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
+      max: sorted.at(-1) ?? 0,
+      over50: sorted.filter((ms) => ms > 50).length,
+    };
+  };
   if (debug)
     Object.assign(window, {
       coastDebug: {
@@ -188,6 +202,7 @@ function boot() {
           },
           remaining: scheduler.remaining,
           fps: frames.length / (frames.reduce((a, b) => a + b, 0) / 1000),
+          frameMs: frameTimings(),
           calls: renderer.info.render.calls,
           geometries: renderer.info.memory.geometries,
           textures: renderer.info.memory.textures,
@@ -266,10 +281,8 @@ function boot() {
     renderer.render(world.scene, rig.camera);
   });
 }
-try {
-  boot();
-} catch (error) {
+void boot().catch((error) => {
   document.querySelector('#app')!.innerHTML =
     '<section style="padding:10%;font-family:sans-serif;color:#253f35"><h1>暂时没能打开海岸</h1><p>请使用支持 WebGL 2 的浏览器，并开启硬件加速后刷新。</p></section>';
   console.error(error);
-}
+});

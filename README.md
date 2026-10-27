@@ -56,7 +56,7 @@ npm run format
 开发模式打开 `/?debug=1&seed=example`，可以在浏览器控制台使用 `coastDebug`；追加 `&events=fast` 缩短事件等待。生产构建不暴露调试入口。
 
 ```javascript
-coastDebug.snapshot(); // 状态、近期 FPS、绘制调用、资源数量
+coastDebug.snapshot(); // 状态、近期 FPS、帧耗时 P95／最大值、绘制调用、资源数量
 coastDebug.force('coffee'); // 指定事件，不受近期去重限制
 coastDebug.visit(); // 移到事件停车湾或前方观察位置
 coastDebug.teleport(800, 2.5); // 道路距离、横向偏移

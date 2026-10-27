@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { type Encounter, type EventKind } from './events';
+import { EVENT_DEFINITIONS, type Encounter, type EventKind } from './events';
 import { Road } from './road';
 import { box, carModel, material } from './models';
 import { sign } from './world';
@@ -91,12 +91,10 @@ export class EventVisuals {
     private road: Road,
     private registerShadows: (root: T.Object3D) => void = () => {},
   ) {}
-  sync(event: Encounter | null) {
-    if (event === this.current) return;
-    if (this.group) this.group.visible = false;
-    this.current = event;
-    this.group = undefined;
-    if (!event) return;
+  prepare() {
+    for (const definition of EVENT_DEFINITIONS) this.model(definition);
+  }
+  private model(event: Pick<Encounter, 'kind' | 'interactive'>) {
     if (!this.pool.has(event.kind)) {
       const group = new T.Group();
       if (event.kind === 'birds')
@@ -135,10 +133,19 @@ export class EventVisuals {
         group.add(contacts.build());
       }
       this.registerShadows(group);
+      group.visible = false;
       this.pool.set(event.kind, group);
       this.scene.add(group);
     }
-    this.group = this.pool.get(event.kind)!;
+    return this.pool.get(event.kind)!;
+  }
+  sync(event: Encounter | null) {
+    if (event === this.current) return;
+    if (this.group) this.group.visible = false;
+    this.current = event;
+    this.group = undefined;
+    if (!event) return;
+    this.group = this.model(event);
     this.group.visible = true;
     this.group.position.copy(event.position);
     if (event.interactive) this.group.position.y = this.road.groundHeight(event.position);

@@ -67,7 +67,7 @@ export class UI {
     document.querySelector('#app')!.innerHTML = `
       <div class="film" aria-hidden="true"></div>
       <header class="topbar"><a class="brand" href="#" aria-label="慢岸 Sunset Coast"><span class="brand-mark">≈</span><span>慢岸<small>SUNSET COAST</small></span></a><div class="location"><span class="sun-symbol">☀</span><div>黄昏海岸<small>18:42 · 晴 · 24°C</small></div><span class="live-dot"></span></div></header>
-      <section id="welcome" class="welcome"><span class="eyebrow">A LITTLE ESCAPE, JUST FOR YOU</span><h1>慢一点，<br/>也没关系。</h1><p>沿着海岸，开一段没有目的地的旅程。<br/>把匆忙留在身后，让晚风陪你一会儿。</p><button class="primary" data-action="start">开始驾驶 <span>↗</span></button><div class="start-note">没有终点，只有沿途的风景。</div></section>
+      <section id="welcome" class="welcome"><span class="eyebrow">A LITTLE ESCAPE, JUST FOR YOU</span><h1>慢一点，<br/>也没关系。</h1><p>沿着海岸，开一段没有目的地的旅程。<br/>把匆忙留在身后，让晚风陪你一会儿。</p><button class="primary" data-action="start" disabled aria-busy="true">正在准备海风…</button><div class="start-note">没有终点，只有沿途的风景。</div></section>
       <aside class="route-card"><div class="route-heading"><span>沿海漫游</span><span class="tiny">COASTLINE 01</span></div><div id="route-map"></div><div class="route-footer"><span id="region">海岸公路</span><span>${(road.length / 1000).toFixed(1)} km 环线</span></div></aside>
       <div class="speed-panel"><div class="speed-value"><span id="speed">00</span><span class="speed-unit">km/h</span></div><div class="drive-status"><span id="gear">N</span><span id="drive-label">准备出发</span><span class="status-dot"></span></div><div class="journey">这段旅程 <span id="distance">0.00</span> km</div></div>
       <div class="drive-ui"><div id="event-hint" class="event-hint" hidden><span id="event-label"></span><button data-action="interact" id="interact" hidden>歇一会儿 <kbd>E</kbd></button></div><nav class="toolbar" aria-label="驾驶控制">
@@ -117,6 +117,12 @@ export class UI {
       else this.path.lineTo(x, y);
     });
     this.path.closePath();
+  }
+  ready() {
+    const start = document.querySelector<HTMLButtonElement>('[data-action="start"]')!;
+    start.disabled = false;
+    start.removeAttribute('aria-busy');
+    start.innerHTML = '开始驾驶 <span>↗</span>';
   }
   private mapPoint(x: number, z: number) {
     return [140 + x * 0.19, 105 + z * 0.19];
