@@ -264,14 +264,19 @@ export class World {
     }
     batch(new T.CylinderGeometry(0.09, 0.15, 7, 6), '#586a60', lightPosts);
     batch(new T.BoxGeometry(0.8, 0.15, 0.4), '#f3dbb0', lightHeads);
+    const bayGeometry = new T.BoxGeometry(surface.bay.width, 0.08, surface.bay.length),
+      bayMaterial = material('#c4baa0').clone();
+    // Bay and asphalt are level: let asphalt win their overlap without moving the driving surface.
+    bayMaterial.polygonOffset = true;
+    bayMaterial.polygonOffsetFactor = 1;
+    bayMaterial.polygonOffsetUnits = 1;
     for (const d of road.bays) {
       const r = road.sample(d, surface.bay.offset),
-        bay = box(surface.bay.width, 0.08, surface.bay.length, '#c4baa0');
+        bay = new T.Mesh(bayGeometry, bayMaterial);
       bay.position.copy(r.point);
       bay.position.y = surface.bay.height - 0.04;
       bay.rotation.y = Math.atan2(r.tangent.x, r.tangent.z);
-      // This thin road extension receives shadows; casting creates self-shadow stripes.
-      bay.castShadow = false;
+      bay.receiveShadow = true;
       s.add(bay);
       const bench = new T.Group();
       bench.add(
