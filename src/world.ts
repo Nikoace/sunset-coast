@@ -105,6 +105,7 @@ export class World {
   private sea: T.ShaderMaterial;
   private clock = 0;
   constructor(readonly road: Road) {
+    const surface = CONFIG.surface;
     const s = this.scene,
       rand = seedrandom('sunset-coast-landscape-v1');
     s.background = new T.Color('#d3b5a8');
@@ -114,12 +115,15 @@ export class World {
     this.sun.position.set(450, 600, 650);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -65;
-    this.sun.shadow.camera.right = 65;
-    this.sun.shadow.camera.top = 65;
-    this.sun.shadow.camera.bottom = -65;
-    this.sun.shadow.camera.far = 1500;
-    this.sun.shadow.bias = -0.001;
+    this.sun.shadow.camera.left = -40;
+    this.sun.shadow.camera.right = 40;
+    this.sun.shadow.camera.top = 40;
+    this.sun.shadow.camera.bottom = -40;
+    // The following light is ~343 m from the car; avoid meter-scale depth bias.
+    this.sun.shadow.camera.near = 200;
+    this.sun.shadow.camera.far = 500;
+    this.sun.shadow.bias = -0.00005;
+    this.sun.shadow.normalBias = 0.01;
     s.add(this.sun, this.sun.target);
     const sky = new T.Mesh(
       new T.SphereGeometry(5000, 24, 16),
@@ -152,16 +156,22 @@ export class World {
     });
     const ocean = new T.Mesh(new T.PlaneGeometry(14000, 14000, 8, 8), this.sea);
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.y = -0.65;
+    ocean.position.y = surface.sea;
     s.add(ocean);
     s.add(
-      island(road, 67, -0.42, '#9bbab1'),
-      island(road, 55, -0.25, CONFIG.palette.sand),
-      island(road, 28, -0.08, CONFIG.palette.land),
+      island(road, surface.shallowsEdge, surface.shallows, '#9bbab1'),
+      island(road, surface.sandEdge, surface.sand, CONFIG.palette.sand),
+      island(road, surface.landEdge, surface.land, CONFIG.palette.land),
     );
     s.add(
-      strip(road, -6.3, 6.3, 0.01, '#c3bba2'),
-      strip(road, -5.5, 5.5, 0.04, CONFIG.palette.road),
+      strip(
+        road,
+        -surface.shoulderHalfWidth,
+        surface.shoulderHalfWidth,
+        surface.shoulder,
+        '#c3bba2',
+      ),
+      strip(road, -CONFIG.road.width / 2, CONFIG.road.width / 2, surface.road, CONFIG.palette.road),
       strip(road, -5.05, -4.91, 0.055, '#e6dfc6'),
       strip(road, 4.91, 5.05, 0.055, '#e6dfc6'),
     );
@@ -245,9 +255,10 @@ export class World {
     batch(new T.CylinderGeometry(0.09, 0.15, 7, 6), '#586a60', lightPosts);
     batch(new T.BoxGeometry(0.8, 0.15, 0.4), '#f3dbb0', lightHeads);
     for (const d of road.bays) {
-      const r = road.sample(d, 14),
-        bay = box(18, 0.08, 32, '#c4baa0');
+      const r = road.sample(d, surface.bay.offset),
+        bay = box(surface.bay.width, 0.08, surface.bay.length, '#c4baa0');
       bay.position.copy(r.point);
+      bay.position.y = surface.bay.height - 0.04;
       bay.rotation.y = Math.atan2(r.tangent.x, r.tangent.z);
       s.add(bay);
       const bench = new T.Group();

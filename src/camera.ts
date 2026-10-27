@@ -38,11 +38,11 @@ export class CameraRig {
       targetPosition.copy(rest.position);
       targetLook.copy(rest.target);
     } else if (mode === 'cockpit') {
-      targetPosition.addScaledVector(forward, 0.25).setY(1.62);
-      targetLook.addScaledVector(forward, 35).setY(1.7);
+      targetPosition.addScaledVector(forward, 0.25).setY(p.y + 1.62);
+      targetLook.addScaledVector(forward, 35).setY(p.y + 1.7);
     } else {
-      targetPosition.addScaledVector(forward, -10.8).setY(4.6);
-      targetLook.addScaledVector(forward, 11).setY(1.35);
+      targetPosition.addScaledVector(forward, -10.8).setY(p.y + 4.6);
+      targetLook.addScaledVector(forward, 11).setY(p.y + 1.35);
     }
     const alpha = this.initialized ? 1 - Math.exp(-dt * (mode === 'cockpit' ? 14 : 5)) : 1;
     this.camera.position.lerp(targetPosition, alpha);

@@ -38,6 +38,7 @@ export class Vehicle {
   readonly state: VehicleState;
   constructor(readonly road: Road) {
     const initial = road.sample(0, CONFIG.road.lane);
+    initial.point.y = road.groundHeight(initial.point);
     this.state = {
       position: initial.point,
       heading: Math.atan2(initial.tangent.x, initial.tangent.z),
@@ -70,6 +71,7 @@ export class Vehicle {
       s.position.copy(this.road.sample(near.distance, MathUtils.clamp(near.offset, -40, 36)).point);
       s.speed *= 0.5;
     }
+    s.position.y = this.road.groundHeight(s.position);
   }
   reset() {
     const sample = this.road.sample(
@@ -77,6 +79,7 @@ export class Vehicle {
       CONFIG.road.lane,
     );
     this.state.position.copy(sample.point);
+    this.state.position.y = this.road.groundHeight(sample.point);
     this.state.speed = 0;
     this.state.steering = 0;
     this.state.heading = Math.atan2(sample.tangent.x, sample.tangent.z);

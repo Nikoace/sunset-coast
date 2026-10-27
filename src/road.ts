@@ -29,12 +29,14 @@ export class Road {
   readonly length: number;
   readonly points: Vector3[];
   readonly bays: number[];
+  private readonly bayFrames: RoadSample[];
   constructor() {
     this.curve.arcLengthDivisions = 2400;
     this.curve.updateArcLengths();
     this.length = this.curve.getLength();
     this.points = this.curve.getSpacedPoints(CONFIG.road.samples).slice(0, -1);
     this.bays = Array.from({ length: 15 }, (_, i) => (this.length * (i + 0.55)) / 15);
+    this.bayFrames = this.bays.map((d) => this.sample(d, CONFIG.surface.bay.offset));
   }
   wrap(distance: number) {
     return ((distance % this.length) + this.length) % this.length;
@@ -82,5 +84,25 @@ export class Road {
     if (t > 0.38 && t < 0.55) return 'town';
     if (t > 0.12 && t < 0.27) return 'lighthouse';
     return 'coast';
+  }
+  /** The same flat surface layers and bay rectangles used by World. */
+  groundHeight(position: Vector3): number {
+    const surface = CONFIG.surface;
+    const delta = new Vector3();
+    for (const bay of this.bayFrames) {
+      delta.subVectors(position, bay.point);
+      if (
+        Math.abs(delta.dot(bay.right)) <= surface.bay.width / 2 &&
+        Math.abs(delta.dot(bay.tangent)) <= surface.bay.length / 2
+      )
+        return surface.bay.height;
+    }
+    const offset = this.nearest(position).offset;
+    if (Math.abs(offset) <= CONFIG.road.width / 2) return surface.road;
+    if (Math.abs(offset) <= surface.shoulderHalfWidth) return surface.shoulder;
+    if (offset <= surface.landEdge) return surface.land;
+    if (offset <= surface.sandEdge) return surface.sand;
+    if (offset <= surface.shallowsEdge) return surface.shallows;
+    return surface.sea;
   }
 }

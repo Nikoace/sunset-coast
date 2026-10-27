@@ -1,6 +1,19 @@
 export const CONFIG = {
   step: 1 / 60,
   road: { width: 11, samples: 900, lane: 2.5 },
+  surface: {
+    road: 0.04,
+    shoulder: 0.01,
+    shoulderHalfWidth: 6.3,
+    land: -0.08,
+    landEdge: 28,
+    sand: -0.25,
+    sandEdge: 55,
+    shallows: -0.42,
+    shallowsEdge: 67,
+    sea: -0.65,
+    bay: { offset: 14, width: 18, length: 32, height: 0.04 },
+  },
   vehicle: {
     maxSpeed: 25,
     reverseSpeed: 5,
@@ -9,6 +22,7 @@ export const CONFIG = {
     drag: 0.35,
     wheelbase: 3.1,
     steering: 0.49,
+    wheelRadius: 0.38,
   },
   cruise: { speed: 12.5, lookAhead: 15 },
   events: { first: [20, 40], interval: [60, 120], retry: 5, ahead: [180, 300] },

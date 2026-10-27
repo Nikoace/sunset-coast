@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { Road } from './road';
 import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving';
-import { carModel } from './models';
+import { carModel, carContactShadow } from './models';
+import { CONFIG } from './config';
 import { Input } from './input';
 import { World } from './world';
 import { CameraRig } from './camera';
@@ -28,8 +29,9 @@ function boot() {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const car = carModel();
-  world.scene.add(car, rig.camera);
+  const car = carModel(),
+    contactShadow = carContactShadow();
+  world.scene.add(car, contactShadow, rig.camera);
   const params = new URLSearchParams(location.search),
     debug = import.meta.env.DEV && params.has('debug');
   const scheduler = new EventScheduler(
@@ -235,8 +237,12 @@ function boot() {
     const state = vehicle.state;
     car.position.copy(state.position);
     car.rotation.y = state.heading;
+    contactShadow.position.copy(state.position);
+    contactShadow.position.y += 0.022;
+    contactShadow.rotation.set(-Math.PI / 2, 0, state.heading);
     car.visible = prefs.camera !== 'cockpit' || mode === 'rest';
-    for (const wheel of car.userData.wheels as T.Mesh[]) wheel.rotation.x = state.distance / 0.38;
+    for (const wheel of car.userData.wheels as T.Mesh[])
+      wheel.rotation.x = state.distance / CONFIG.vehicle.wheelRadius;
     const restView = mode === 'rest' ? eventVisuals.restView(time) : null;
     rig.update(state, prefs.camera, dt, restView);
     world.update(mode === 'paused' ? 0 : dt, state.position);
