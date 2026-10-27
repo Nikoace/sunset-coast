@@ -3,4 +3,5 @@ dist/
 output/
 .vite/
 .npm-cache/
+.playwright-cli/
 *.local

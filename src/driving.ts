@@ -35,7 +35,7 @@ export class Vehicle {
     s.speed = MathUtils.clamp(s.speed, -c.reverseSpeed, offroad ? 8 : c.maxSpeed);
     s.steering = MathUtils.damp(s.steering, input.steer, 7, dt);
     const maxSteer = c.steering / (1 + Math.abs(s.speed) * 0.07);
-    s.heading += s.speed / c.wheelbase * Math.tan(s.steering * maxSteer) * dt;
+    s.heading -= s.speed / c.wheelbase * Math.tan(s.steering * maxSteer) * dt;
     s.position.x += Math.sin(s.heading) * s.speed * dt;
     s.position.z += Math.cos(s.heading) * s.speed * dt;
     s.distance += Math.abs(s.speed) * dt;
@@ -57,7 +57,7 @@ export function cruiseInput(s: VehicleState, road: Road): DriveInput {
   const delta = target.point.clone().sub(s.position);
   const angle = wrapAngle(Math.atan2(delta.x, delta.z) - s.heading);
   const maxSteer = CONFIG.vehicle.steering / (1 + Math.abs(s.speed) * 0.07);
-  const steer = MathUtils.clamp(Math.atan2(2 * CONFIG.vehicle.wheelbase * Math.sin(angle), Math.max(3, delta.length())) / maxSteer, -1, 1);
+  const steer = MathUtils.clamp(-Math.atan2(2 * CONFIG.vehicle.wheelbase * Math.sin(angle), Math.max(3, delta.length())) / maxSteer, -1, 1);
   const curve = Math.acos(MathUtils.clamp(near.tangent.dot(target.tangent), -1, 1));
   const wanted = Math.max(6, CONFIG.cruise.speed - curve * 15);
   const error = wanted - s.speed;

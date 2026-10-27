@@ -3,6 +3,11 @@ import { Road } from '../src/road';
 import { Vehicle, FixedStepper, cruiseInput, chooseInput } from '../src/driving';
 
 describe('driving contracts', () => {
+  it('a right steering command turns right relative to the forward camera', () => {
+    const car = new Vehicle(new Road()); const heading = car.state.heading; car.state.speed = 8;
+    car.update({ throttle: 0, brake: 0, steer: 1 }, 1 / 60);
+    expect(car.state.heading).toBeLessThan(heading);
+  });
   it('joins the closed road without a position or tangent jump', () => {
     const road = new Road();
     expect(road.sample(0).point.distanceTo(road.sample(road.length).point)).toBeLessThan(0.001);
