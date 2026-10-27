@@ -52,14 +52,26 @@ export class Vehicle {
     const s = this.state,
       c = CONFIG.vehicle;
     const near = this.road.nearest(s.position);
-    const offroad = Math.abs(near.offset) > CONFIG.road.width / 2 + 0.8;
+    const surface = this.road.surfaceAt(s.position, near);
+    const terrain = c.terrain;
+    const blend = (key: keyof typeof terrain.grass) =>
+      MathUtils.lerp(
+        MathUtils.lerp(terrain.grass[key], terrain.sand[key], surface.sand),
+        terrain.water[key],
+        surface.water,
+      );
+    const power = MathUtils.lerp(1, blend('accelerationFactor'), surface.offroad);
     const acceleration =
-      input.throttle * c.acceleration -
-      input.brake * (s.speed > 0.15 ? c.brake : c.acceleration * 0.55);
+      input.throttle * c.acceleration * power -
+      input.brake * (s.speed > 0.15 ? c.brake : c.acceleration * 0.55 * power);
     s.speed += acceleration * dt;
-    const resistance = (c.drag + (offroad ? 3.2 : 0)) * dt;
+    const resistance =
+      Math.min(
+        c.drag + surface.offroad * (blend('rollingDrag') + blend('speedDrag') * Math.abs(s.speed)),
+        terrain.maxResistance,
+      ) * dt;
     s.speed = Math.sign(s.speed) * Math.max(0, Math.abs(s.speed) - resistance);
-    s.speed = MathUtils.clamp(s.speed, -c.reverseSpeed, offroad ? 8 : c.maxSpeed);
+    s.speed = MathUtils.clamp(s.speed, -c.reverseSpeed, c.maxSpeed);
     s.steering = MathUtils.damp(s.steering, input.steer, 7, dt);
     const maxSteer = c.steering / (1 + Math.abs(s.speed) * 0.07);
     s.heading -= (s.speed / c.wheelbase) * Math.tan(s.steering * maxSteer) * dt;
@@ -67,10 +79,6 @@ export class Vehicle {
     s.position.z += Math.cos(s.heading) * s.speed * dt;
     s.distance += Math.abs(s.speed) * dt;
     s.roadDistance = near.distance;
-    if (near.offset > 36 || near.offset < -40) {
-      s.position.copy(this.road.sample(near.distance, MathUtils.clamp(near.offset, -40, 36)).point);
-      s.speed *= 0.5;
-    }
     s.position.y = this.road.groundHeight(s.position);
   }
   reset() {

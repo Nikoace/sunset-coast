@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 import { CONFIG } from './config';
 
 export interface RoadSample {
@@ -9,6 +9,12 @@ export interface RoadSample {
   offset: number;
 }
 export type Region = 'coast' | 'town' | 'forest' | 'lighthouse';
+export interface RoadSurface {
+  height: number;
+  offroad: number;
+  sand: number;
+  water: number;
+}
 export class Road {
   readonly curve = new CatmullRomCurve3(
     [
@@ -87,22 +93,35 @@ export class Road {
   }
   /** The same flat surface layers and bay rectangles used by World. */
   groundHeight(position: Vector3): number {
+    return this.surfaceAt(position).height;
+  }
+  surfaceAt(position: Vector3, nearest = this.nearest(position)): RoadSurface {
     const surface = CONFIG.surface;
+    const offset = nearest.offset;
+    let pavementDistance = Math.max(0, Math.abs(offset) - surface.shoulderHalfWidth);
+    let inBay = false;
     const delta = new Vector3();
     for (const bay of this.bayFrames) {
       delta.subVectors(position, bay.point);
-      if (
-        Math.abs(delta.dot(bay.right)) <= surface.bay.width / 2 &&
-        Math.abs(delta.dot(bay.tangent)) <= surface.bay.length / 2
-      )
-        return surface.bay.height;
+      const across = Math.max(0, Math.abs(delta.dot(bay.right)) - surface.bay.width / 2);
+      const along = Math.max(0, Math.abs(delta.dot(bay.tangent)) - surface.bay.length / 2);
+      const distance = Math.hypot(across, along);
+      pavementDistance = Math.min(pavementDistance, distance);
+      if (distance === 0) inBay = true;
     }
-    const offset = this.nearest(position).offset;
-    if (Math.abs(offset) <= CONFIG.road.width / 2) return surface.road;
-    if (Math.abs(offset) <= surface.shoulderHalfWidth) return surface.shoulder;
-    if (offset <= surface.landEdge) return surface.land;
-    if (offset <= surface.sandEdge) return surface.sand;
-    if (offset <= surface.shallowsEdge) return surface.shallows;
-    return surface.sea;
+    let height: number = surface.sea;
+    if (inBay) height = surface.bay.height;
+    else if (Math.abs(offset) <= CONFIG.road.width / 2) height = surface.road;
+    else if (Math.abs(offset) <= surface.shoulderHalfWidth) height = surface.shoulder;
+    else if (offset <= surface.landEdge) height = surface.land;
+    else if (offset <= surface.sandEdge) height = surface.sand;
+    else if (offset <= surface.shallowsEdge) height = surface.shallows;
+    const transition = CONFIG.vehicle.terrain.transitionDistance;
+    return {
+      height,
+      offroad: MathUtils.smoothstep(pavementDistance, 0, transition),
+      sand: MathUtils.smoothstep(offset, surface.landEdge, surface.landEdge + transition),
+      water: MathUtils.smoothstep(offset, surface.sandEdge, surface.shallowsEdge),
+    };
   }
 }

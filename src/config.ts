@@ -23,6 +23,13 @@ export const CONFIG = {
     wheelbase: 3.1,
     steering: 0.49,
     wheelRadius: 0.38,
+    terrain: {
+      transitionDistance: 6,
+      maxResistance: 5,
+      grass: { accelerationFactor: 0.72, rollingDrag: 0.65, speedDrag: 0.1 },
+      sand: { accelerationFactor: 0.62, rollingDrag: 0.8, speedDrag: 0.14 },
+      water: { accelerationFactor: 0.55, rollingDrag: 0.2, speedDrag: 0.85 },
+    },
   },
   cruise: { speed: 12.5, lookAhead: 15 },
   shadows: { distance: 220, mapSize: 1024, intensity: 0.72, direction: [150, 250, 180] },
