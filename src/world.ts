@@ -4,15 +4,23 @@ import { Road } from './road';
 import { CONFIG, type Quality } from './config';
 import { box, material } from './models';
 import { SunShadows, GroundContacts, enableObjectShadows } from './shadows';
+import { Ocean } from './ocean';
 
-function strip(road: Road, left: number, right: number, height: number, color: string) {
+function strip(
+  road: Road,
+  left: number,
+  right: number,
+  height: number,
+  color: string,
+  endHeight = height,
+) {
   const positions: number[] = [],
     indices: number[] = [],
     segments = 900;
   for (let i = 0; i <= segments; i++)
     for (const offset of [left, right]) {
       const p = road.sample((road.length * i) / segments, offset).point;
-      positions.push(p.x, height, p.z);
+      positions.push(p.x, offset === left ? height : endHeight, p.z);
     }
   for (let i = 0; i < segments; i++) {
     const a = i * 2;
@@ -106,8 +114,7 @@ export class World {
   readonly scene = new T.Scene();
   readonly shadows: SunShadows;
   private readonly contacts = new GroundContacts();
-  private sea: T.ShaderMaterial;
-  private clock = 0;
+  private sea: Ocean;
   constructor(
     readonly road: Road,
     camera: T.PerspectiveCamera,
@@ -139,23 +146,22 @@ export class World {
         fragmentShader: 'void main(){gl_FragColor=vec4(1.,.84,.58,1.);}',
       }),
     );
-    sunDisk.position.set(2200, 520, 3000);
+    sunDisk.position.set(...CONFIG.ocean.sunPosition);
     s.add(sunDisk);
-    this.sea = new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader:
-        'varying vec3 v; uniform float time; void main(){vec3 p=position; p.z+=sin(p.x*.025+time*.3)*.12; vec4 world=modelMatrix*vec4(p,1.);v=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}',
-      fragmentShader:
-        'varying vec3 v;uniform float time;void main(){float wave=sin(v.x*.15+v.z*.24+time*.5)*sin(v.z*.07-time*.3);float stripe=smoothstep(.90,1.,wave);float reflection=pow(max(0.,1.-abs(v.x-900.)/950.),5.)*.2;vec3 c=mix(vec3(.34,.54,.56),vec3(.62,.72,.68),stripe*.35);c+=vec3(.25,.12,.01)*reflection;float haze=smoothstep(700.,3500.,length(v.xz));gl_FragColor=vec4(mix(c,vec3(.81,.70,.61),haze),1.);}',
-    });
-    const ocean = new T.Mesh(new T.PlaneGeometry(14000, 14000, 8, 8), this.sea);
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.y = surface.sea;
-    s.add(ocean);
+    this.sea = new Ocean(road, camera, (root) => this.shadows.register(root));
+    s.add(this.sea.group);
     s.add(
       island(road, surface.shallowsEdge, surface.shallows, '#9bbab1'),
       island(road, surface.sandEdge, surface.sand, CONFIG.palette.sand),
       island(road, surface.landEdge, surface.land, CONFIG.palette.land),
+      strip(
+        road,
+        surface.sandEdge,
+        surface.shallowsEdge,
+        surface.sand,
+        '#acb3a0',
+        surface.shallows,
+      ),
     );
     s.add(
       strip(
@@ -327,10 +333,10 @@ export class World {
   }
   quality(quality: Quality) {
     this.contacts.quality(quality);
+    this.sea.quality(quality);
   }
   update(dt: number) {
-    this.clock += dt;
-    this.sea.uniforms.time.value = this.clock;
+    this.sea.update(dt);
     this.shadows.update();
   }
 }

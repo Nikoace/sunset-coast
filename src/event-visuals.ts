@@ -4,6 +4,7 @@ import { Road } from './road';
 import { box, carModel, material } from './models';
 import { sign } from './world';
 import { GroundContacts, enableObjectShadows } from './shadows';
+import { CONFIG } from './config';
 
 function makeBird() {
   const bird = new T.Group();
@@ -175,6 +176,7 @@ export class EventVisuals {
       });
     if (kind === 'sailboat') {
       this.group.children[0].position.z = age * 0.5;
+      this.group.children[0].position.y = CONFIG.surface.sea + Math.sin(time * 0.6) * 0.08;
       this.group.children[0].rotation.z = Math.sin(time * 0.6) * 0.06;
     }
     if (kind === 'coffee')

@@ -109,13 +109,18 @@ export class Road {
       pavementDistance = Math.min(pavementDistance, distance);
       if (distance === 0) inBay = true;
     }
-    let height: number = surface.sea;
+    let height: number = surface.shallows;
     if (inBay) height = surface.bay.height;
     else if (Math.abs(offset) <= CONFIG.road.width / 2) height = surface.road;
     else if (Math.abs(offset) <= surface.shoulderHalfWidth) height = surface.shoulder;
     else if (offset <= surface.landEdge) height = surface.land;
     else if (offset <= surface.sandEdge) height = surface.sand;
-    else if (offset <= surface.shallowsEdge) height = surface.shallows;
+    else if (offset <= surface.shallowsEdge)
+      height = MathUtils.lerp(
+        surface.sand,
+        surface.shallows,
+        (offset - surface.sandEdge) / (surface.shallowsEdge - surface.sandEdge),
+      );
     const transition = CONFIG.vehicle.terrain.transitionDistance;
     return {
       height,
