@@ -311,6 +311,10 @@ export class Vehicle {
     );
     this.teleport(sample.distance, CONFIG.road.lane);
   }
+  restart() {
+    this.state.distance = 0;
+    this.teleport(0);
+  }
 }
 const cruiseFrames = new WeakMap<
   Road,

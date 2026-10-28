@@ -45,6 +45,11 @@ export class SunShadows {
       }
     });
   }
+  /** Materials keep one CSM owner while its fixed light pool follows the active scene. */
+  attach(scene: T.Scene) {
+    this.csm.parent = scene;
+    for (const light of this.csm.lights) scene.add(light, light.target);
+  }
   resize() {
     this.csm.updateFrustums();
   }

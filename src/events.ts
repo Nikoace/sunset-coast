@@ -213,6 +213,11 @@ export class EventScheduler {
     this.active = null;
     this.remaining = this.range(CONFIG.events.interval);
   }
+  restart() {
+    this.active = null;
+    this.history = [];
+    this.remaining = this.range(CONFIG.events.first);
+  }
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled) this.finish();

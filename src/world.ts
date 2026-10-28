@@ -270,6 +270,7 @@ export class World {
   constructor(
     readonly road: Road,
     camera: T.PerspectiveCamera,
+    sharedShadows?: SunShadows,
   ) {
     if (road.route.id === 'lake') {
       const s = this.scene;
@@ -277,7 +278,7 @@ export class World {
       s.fog = new T.Fog('#bdcfbe', 250, 1400);
       const hemisphere = new T.HemisphereLight('#e6f1de', '#5a7264', 2.3);
       s.add(hemisphere);
-      this.shadows = new SunShadows(camera, s);
+      this.shadows = sharedShadows ?? new SunShadows(camera, s);
       this.lighting = new CoastLighting(s);
       this.lake = new LakeScenery(road, this.physics, this.contacts, this.lighting);
       this.clock = new DayNightClock(road.route.initialHour);
@@ -303,7 +304,7 @@ export class World {
     s.background = new T.Color('#d3b5a8');
     s.fog = new T.Fog('#cdb8a8', 220, 1050);
     s.add(new T.HemisphereLight('#fff0ce', '#657e7a', 2.5));
-    this.shadows = new SunShadows(camera, s);
+    this.shadows = sharedShadows ?? new SunShadows(camera, s);
     const sky = new T.Mesh(
       new T.SphereGeometry(5000, 24, 16),
       new T.ShaderMaterial({
@@ -588,6 +589,20 @@ export class World {
     this.contacts.quality(quality);
     this.sea?.quality(quality);
     this.lighting.quality(quality);
+  }
+  activate() {
+    this.shadows.attach(this.scene);
+    if (this.sky) this.sky.update(0);
+    else {
+      this.shadows.csm.lightDirection
+        .set(...CONFIG.shadows.direction)
+        .normalize()
+        .negate();
+      for (const light of this.shadows.csm.lights) {
+        light.color.set('#ffe1ad');
+        light.intensity = 2.3;
+      }
+    }
   }
   update(dt: number, state?: VehicleState) {
     this.sky?.update(dt);
