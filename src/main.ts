@@ -13,9 +13,10 @@ import { EventVisuals } from './event-visuals';
 import { prepareGraphics } from './warmup';
 import { VehicleEffects } from './vehicle-effects';
 import './style.css';
+import { routeFromSearch, routeUrl } from './routes';
 
 async function boot() {
-  const road = new Road(),
+  const road = new Road(routeFromSearch(location.search)),
     rig = new CameraRig(),
     world = new World(road, rig.camera),
     vehicle = new Vehicle(road, world.physics),
@@ -99,6 +100,16 @@ async function boot() {
     if (!(await sound.start(rig.camera))) ui.toast('声音暂不可用，你仍可以继续驾驶');
   }
   function action(name: string) {
+    if (name === 'route-coast' || name === 'route-lake') {
+      sound.suspend();
+      location.assign(routeUrl(location.href, name === 'route-lake' ? 'lake' : 'coast'));
+      return;
+    }
+    if (name === 'choose-route') {
+      setMode('start');
+      sound.suspend();
+      return;
+    }
     if (graphicsPending && (name === 'start' || name === 'resume' || name === 'close-settings')) {
       const requestedAtFocus = focusRevision;
       void graphicsPreparation

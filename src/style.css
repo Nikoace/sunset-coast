@@ -868,3 +868,32 @@ body[data-camera='cockpit'] .route-card {
     right: 22px;
   }
 }
+.route-picker {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0 12px;
+  max-width: 420px;
+}
+.route-picker button {
+  flex: 1;
+  text-align: left;
+  border: 1px solid #f4e3bd55;
+  border-radius: 12px;
+  padding: 12px;
+  background: #203c3659;
+  color: inherit;
+  cursor: pointer;
+}
+.route-picker button[aria-pressed='true'] {
+  background: #f5d9a82b;
+  border-color: #f4d9aa;
+}
+.route-picker strong,
+.route-picker small {
+  display: block;
+}
+.route-picker small {
+  font-size: 10px;
+  margin-top: 6px;
+  opacity: 0.75;
+}

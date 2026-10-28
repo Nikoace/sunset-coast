@@ -1,5 +1,7 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 import { CONFIG, surfaceHeight } from './config';
+import { ROUTES, type RouteDefinition, type Region } from './routes';
+export type { Region } from './routes';
 
 export interface RoadSample {
   point: Vector3;
@@ -17,7 +19,6 @@ export function createRoadSample(): RoadSample {
     offset: 0,
   };
 }
-export type Region = 'coast' | 'town' | 'forest' | 'lighthouse';
 export interface RoadSurface {
   height: number;
   offroad: number;
@@ -39,22 +40,7 @@ function distanceToNode(x: number, z: number, node: SegmentNode) {
   return dx * dx + dz * dz;
 }
 export class Road {
-  readonly curve = new CatmullRomCurve3(
-    [
-      new Vector3(480, 0, 0),
-      new Vector3(405, 0, 260),
-      new Vector3(185, 0, 440),
-      new Vector3(-100, 0, 435),
-      new Vector3(-365, 0, 270),
-      new Vector3(-470, 0, 0),
-      new Vector3(-390, 0, -270),
-      new Vector3(-160, 0, -435),
-      new Vector3(140, 0, -440),
-      new Vector3(400, 0, -255),
-    ],
-    true,
-    'centripetal',
-  );
+  readonly curve: CatmullRomCurve3;
   readonly length: number;
   readonly points: Vector3[];
   readonly bays: number[];
@@ -67,7 +53,12 @@ export class Road {
   private bestSquare = Infinity;
   private bestSegment = 0;
   private bestFraction = 0;
-  constructor() {
+  constructor(readonly route: RouteDefinition = ROUTES.coast) {
+    this.curve = new CatmullRomCurve3(
+      route.points.map(([x, z]) => new Vector3(x, 0, z)),
+      true,
+      'centripetal',
+    );
     this.curve.arcLengthDivisions = 2400;
     this.curve.updateArcLengths();
     this.points = this.curve.getSpacedPoints(CONFIG.road.samples).slice(0, -1);
@@ -181,10 +172,11 @@ export class Road {
   }
   region(distance: number): Region {
     const t = this.wrap(distance) / this.length;
-    if (t > 0.68 && t < 0.86) return 'forest';
-    if (t > 0.38 && t < 0.55) return 'town';
-    if (t > 0.12 && t < 0.27) return 'lighthouse';
-    return 'coast';
+    return (
+      this.route.regions.find((r) =>
+        this.route.id === 'coast' ? t > r.start && t < r.end : t >= r.start && t < r.end,
+      )?.kind ?? (this.route.id === 'lake' ? 'cabin' : 'coast')
+    );
   }
   /** The same flat surface layers and bay rectangles used by World. */
   groundHeight(position: Vector3, near?: RoadSample): number {

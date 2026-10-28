@@ -1,6 +1,7 @@
 import type { CameraMode, Quality } from './config';
 import type { VehicleState } from './driving';
 import { Road } from './road';
+import { REGION_LABELS, ROUTES } from './routes';
 export type AppMode = 'start' | 'driving' | 'paused' | 'rest';
 export interface Preferences {
   environment: number;
@@ -67,17 +68,29 @@ export class UI {
   private lastCamera?: CameraMode;
   private lastMapX = NaN;
   private lastMapY = NaN;
+  private mapScale = 0.19;
+  private mapCenterX = 0;
+  private mapCenterZ = 0;
   constructor(
     readonly road: Road,
     prefs: Preferences,
     action: (name: string) => void,
     setting: (key: keyof Preferences, value: number | string | boolean) => void,
   ) {
+    const route = road.route;
+    const picker = `<div class="route-picker" role="group" aria-label="选择漫游路线">${Object.values(
+      ROUTES,
+    )
+      .map(
+        (r) =>
+          `<button data-action="route-${r.id}" aria-pressed="${r.id === route.id}"><strong>${r.name}</strong><small>${r.id === 'coast' ? '海风 · 灯塔 · 固定黄昏' : '树林 · 缓坡 · 日夜流转'}</small></button>`,
+      )
+      .join('')}</div>`;
     document.querySelector('#app')!.innerHTML = `
       <div class="film" aria-hidden="true"></div>
-      <header class="topbar"><a class="brand" href="#" aria-label="慢岸 Sunset Coast"><span class="brand-mark">≈</span><span>慢岸<small>SUNSET COAST</small></span></a><div class="location"><span class="sun-symbol">☀</span><div>黄昏海岸<small>18:42 · 晴 · 24°C</small></div><span class="live-dot"></span></div></header>
-      <section id="welcome" class="welcome"><span class="eyebrow">A LITTLE ESCAPE, JUST FOR YOU</span><h1>慢一点，<br/>也没关系。</h1><p>沿着海岸，开一段没有目的地的旅程。<br/>把匆忙留在身后，让晚风陪你一会儿。</p><button class="primary" data-action="start" disabled aria-busy="true">正在准备海风…</button><div class="start-note">没有终点，只有沿途的风景。</div></section>
-      <aside class="route-card"><div class="route-heading"><span>沿海漫游</span><span class="tiny">COASTLINE 01</span></div><div id="route-map"></div><div class="route-footer"><span id="region">海岸公路</span><span>${(road.length / 1000).toFixed(1)} km 环线</span></div></aside>
+      <header class="topbar"><a class="brand" href="#" aria-label="慢岸 Sunset Coast"><span class="brand-mark">≈</span><span>慢岸<small>SUNSET COAST</small></span></a><div class="location"><span class="sun-symbol">☀</span><div>${route.name}<small>${route.dynamicTime ? '08:00 · 湖畔清晨' : '18:42 · 晴 · 24°C'}</small></div><span class="live-dot"></span></div></header>
+      <section id="welcome" class="welcome"><span class="eyebrow">A LITTLE ESCAPE, JUST FOR YOU</span><h1>慢一点，<br/>也没关系。</h1><p>${route.description}</p><button class="primary" data-action="start" disabled aria-busy="true">正在准备海风…</button>${picker}<div class="start-note">没有终点，只有沿途的风景。</div></section>
+      <aside class="route-card"><div class="route-heading"><span>${route.name}</span><span class="tiny">${route.code}</span></div><div id="route-map"></div><div class="route-footer"><span id="region">海岸公路</span><span>${(road.length / 1000).toFixed(1)} km 环线</span></div></aside>
       <div class="speed-panel"><div class="speed-value"><span id="speed">00</span><span class="speed-unit">km/h</span></div><div class="drive-status"><span id="gear">N</span><span id="drive-label">准备出发</span><span class="status-dot"></span></div><div class="journey">这段旅程 <span id="distance">0.00</span> km</div></div>
       <div class="drive-ui"><div id="event-hint" class="event-hint" hidden><span id="event-label"></span><button data-action="interact" id="interact" hidden>歇一会儿 <kbd>E</kbd></button></div><nav class="toolbar" aria-label="驾驶控制">
         <button data-action="cruise" id="cruise-btn" aria-label="自动巡航" title="自动巡航 (P)">${svg('cruise')}<span>自动巡航</span><kbd>P</kbd></button>
@@ -86,7 +99,7 @@ export class UI {
       </nav><div class="keyboard-help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键驾驶 <span>·</span> 随时开启巡航，看看风景</div></div>
       <div class="touch-controls"><div class="touch-steer"><button data-drive="a" aria-label="向左转向">‹</button><button data-drive="d" aria-label="向右转向">›</button></div><div class="touch-pedals"><button data-drive="s" aria-label="刹车与倒车">刹车<small>停稳后倒车</small></button><button data-drive="w" class="accelerator" aria-label="加速">油门</button></div></div>
       <div class="portrait-note">横过来，让海岸更宽一点 ↻</div><div id="toast" role="status" class="toast" hidden></div>
-      <section id="pause-panel" class="modal-wrap" hidden><div class="modal"><span class="eyebrow">TAKE YOUR TIME</span><h2>在这里，停一会儿。</h2><p>海风还在，旅程随时继续。</p><button class="primary" data-action="resume">继续驾驶 <span>→</span></button><button class="text-button" data-action="settings">声音与画面</button></div></section>
+      <section id="pause-panel" class="modal-wrap" hidden><div class="modal"><span class="eyebrow">TAKE YOUR TIME</span><h2>在这里，停一会儿。</h2><p>海风还在，旅程随时继续。</p><button class="primary" data-action="resume">继续驾驶 <span>→</span></button><button class="text-button" data-action="settings">声音与画面</button><button class="text-button" data-action="choose-route">更换路线</button></div></section>
       <section id="rest-panel" class="rest-panel" hidden><span class="eyebrow">A MOMENT BY THE SEA</span><h2 id="rest-title">把时间交给海风。</h2><p>不用赶路。想出发的时候，再出发。</p><button class="primary" data-action="leave-rest">继续驾驶 <span>→</span></button></section>
       <section id="settings-panel" class="modal-wrap" hidden><div class="modal settings"><button class="close" data-action="close-settings" aria-label="关闭设置">×</button><span class="eyebrow">MAKE YOURSELF AT HOME</span><h2>调到舒服就好。</h2><label>海风与环境声 <input id="environment" aria-label="海风与环境声音量" type="range" min="0" max="1" step="0.05" value="${prefs.environment}"/></label><label>车辆声音 <input id="engine" aria-label="车辆声音音量" type="range" min="0" max="1" step="0.05" value="${prefs.engine}"/></label><label>画面质量 <select id="quality"><option value="standard">标准 · 更细腻</option><option value="eco">省电 · 更轻盈</option></select></label><label>沿途偶遇 <input id="events" type="checkbox" ${prefs.events ? 'checked' : ''}/></label><p class="settings-footnote">偏好会保存在这台设备上。</p></div></section>
       <footer class="signature">放空一会儿。 <span>STAY A LITTLE LONGER</span></footer>`;
@@ -146,7 +159,15 @@ export class UI {
     this.map.height = 210;
     this.mapBackground.width = this.map.width;
     this.mapBackground.height = this.map.height;
-    this.map.setAttribute('aria-label', '环岛路线和当前位置');
+    const xs = road.points.map((p) => p.x),
+      zs = road.points.map((p) => p.z);
+    this.mapCenterX = (Math.min(...xs) + Math.max(...xs)) / 2;
+    this.mapCenterZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+    this.mapScale = Math.min(
+      240 / (Math.max(...xs) - Math.min(...xs)),
+      175 / (Math.max(...zs) - Math.min(...zs)),
+    );
+    this.map.setAttribute('aria-label', `${route.name}路线和当前位置`);
     this.mapContext = this.map.getContext('2d')!;
     document.querySelector('#route-map')!.append(this.map);
     const path = new Path2D();
@@ -173,7 +194,10 @@ export class UI {
     start.innerHTML = '开始驾驶 <span>↗</span>';
   }
   private mapPoint(x: number, z: number) {
-    return [140 + x * 0.19, 105 + z * 0.19];
+    return [
+      140 + (x - this.mapCenterX) * this.mapScale,
+      105 + (z - this.mapCenterZ) * this.mapScale,
+    ];
   }
   mode(mode: AppMode) {
     document.body.dataset.mode = mode;
@@ -201,15 +225,7 @@ export class UI {
       this.hud['cruise-btn'].setAttribute('aria-pressed', String(cruise));
       this.lastCruise = cruise;
     }
-    this.text(
-      'region',
-      {
-        coast: '海岸公路',
-        lighthouse: '灯塔海湾',
-        town: '晚风小镇',
-        forest: '松林小径',
-      }[this.road.region(state.roadDistance)],
-    );
+    this.text('region', REGION_LABELS[this.road.region(state.roadDistance)]);
     const [x, y] = this.mapPoint(state.position.x, state.position.z);
     if (Math.abs(x - this.lastMapX) < 0.1 && Math.abs(y - this.lastMapY) < 0.1) return;
     this.lastMapX = x;
