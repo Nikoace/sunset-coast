@@ -8,11 +8,11 @@ import {
   Scene,
   Vector4,
 } from 'three';
-import { prepareGraphics } from '../src/warmup';
-import { EventVisuals } from '../src/event-visuals';
-import { Road } from '../src/road';
-import { EventScheduler } from '../src/events';
-import { Vehicle } from '../src/driving';
+import { prepareGraphics } from '../src/app/warmup';
+import { EventVisuals } from '../src/encounters/event-visuals';
+import { Road } from '../src/world/road';
+import { EventScheduler } from '../src/encounters/events';
+import { Vehicle } from '../src/driving/driving';
 
 afterEach(() => vi.unstubAllGlobals());
 

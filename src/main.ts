@@ -1,22 +1,28 @@
 import * as T from 'three';
-import { Road, createRoadSample } from './road';
-import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving';
-import { carModel, carContactShadow } from './models';
-import { Input } from './input';
-import { World } from './world';
-import { CameraRig } from './camera';
-import { Ambience } from './audio';
-import { UI, preferences, savePreferences, type AppMode } from './ui';
+import { Road, createRoadSample } from './world/road';
+import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving/driving';
+import { carModel, carContactShadow } from './world/models';
+import { Input } from './driving/input';
+import { World } from './world/world';
+import { CameraRig } from './presentation/camera';
+import { Ambience } from './presentation/audio';
+import { UI, preferences, savePreferences, type AppMode } from './presentation/ui';
 import seedrandom from 'seedrandom';
-import { EventScheduler, type EventKind } from './events';
-import { EventVisuals } from './event-visuals';
-import { prepareGraphics } from './warmup';
-import { VehicleEffects } from './vehicle-effects';
-import './style.css';
-import { routeFromSearch, routeUrl, ROUTES, type RouteId, type RouteDefinition } from './routes';
-import type { SunShadows } from './shadows';
-import { SceneTransition } from './scene-transition';
-import { FixedStops } from './stops';
+import { EventScheduler, type EventKind } from './encounters/events';
+import { EventVisuals } from './encounters/event-visuals';
+import { prepareGraphics } from './app/warmup';
+import { VehicleEffects } from './driving/vehicle-effects';
+import './presentation/style.css';
+import {
+  routeFromSearch,
+  routeUrl,
+  ROUTES,
+  type RouteId,
+  type RouteDefinition,
+} from './world/routes';
+import type { SunShadows } from './world/shadows';
+import { SceneTransition } from './app/scene-transition';
+import { FixedStops } from './encounters/stops';
 
 async function boot() {
   const rig = new CameraRig(),

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
-import { CONFIG, type TerrainProfile } from './config';
-import { Road, createRoadSample, type RoadSurface } from './road';
+import { CONFIG, type TerrainProfile } from '../config';
+import { Road, createRoadSample, type RoadSurface } from '../world/road';
 import { DrivingPhysics, SuspensionSpring } from './physics';
 import type { Body, ContactEquation } from 'cannon-es';
 import { Vec3 } from 'cannon-es';

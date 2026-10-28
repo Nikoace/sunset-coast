@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { type CameraMode } from './config';
-import { type VehicleState } from './driving';
+import { type CameraMode } from '../config';
+import { type VehicleState } from '../driving/driving';
 import { Cockpit } from './cockpit';
 export class CameraRig {
   readonly camera = new T.PerspectiveCamera(57, 1, 0.1, 10000);

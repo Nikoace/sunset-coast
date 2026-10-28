@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { CONFIG } from './config';
+import { CONFIG } from '../config';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const materials = new Map<string, T.MeshStandardMaterial>();
 export function material(color: string, roughness = 0.85) {

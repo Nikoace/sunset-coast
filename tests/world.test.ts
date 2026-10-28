@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
-import { batchStaticMeshes, surfaceMeshes } from '../src/world';
-import { Road } from '../src/road';
-import { createRoadSample } from '../src/road';
+import { batchStaticMeshes, surfaceMeshes } from '../src/world/world';
+import { Road } from '../src/world/road';
+import { createRoadSample } from '../src/world/road';
 
 describe('visible surface grounding', () => {
   it('matches actual visible triangles across every band and the coastal ramp', () => {

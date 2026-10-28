@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import seedrandom from 'seedrandom';
-import { Road } from '../src/road';
-import { Vehicle } from '../src/driving';
-import { EventScheduler, EVENT_DEFINITIONS } from '../src/events';
+import { Road } from '../src/world/road';
+import { Vehicle } from '../src/driving/driving';
+import { EventScheduler, EVENT_DEFINITIONS } from '../src/encounters/events';
 
 describe('coastal encounters', () => {
   it('replays the same random event sequence and skips the previous two types', () => {

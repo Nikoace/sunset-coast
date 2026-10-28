@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
-import { Cockpit, cockpitReadings } from '../src/cockpit';
-import { CameraRig } from '../src/camera';
-import { Vehicle } from '../src/driving';
-import { Road } from '../src/road';
+import { Cockpit, cockpitReadings } from '../src/presentation/cockpit';
+import { CameraRig } from '../src/presentation/camera';
+import { Vehicle } from '../src/driving/driving';
+import { Road } from '../src/world/road';
 
 afterEach(() => vi.unstubAllGlobals());
 function canvasStub() {

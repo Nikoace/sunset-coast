@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3, Mesh, Raycaster } from 'three';
-import { ROUTES } from '../src/routes';
-import { Road } from '../src/road';
-import { lakeElevation } from '../src/lake-terrain';
-import { Vehicle, cruiseInput } from '../src/driving';
-import { lakePaving } from '../src/lake-scenery';
+import { ROUTES } from '../src/world/routes';
+import { Road } from '../src/world/road';
+import { lakeElevation } from '../src/world/lake-terrain';
+import { Vehicle, cruiseInput } from '../src/driving/driving';
+import { lakePaving } from '../src/world/lake-scenery';
 
 describe('lake terrain and slopes', () => {
   const road = new Road(ROUTES.lake);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Scene, PerspectiveCamera, Mesh, BoxGeometry, MeshStandardMaterial } from 'three';
-import { SunShadows } from '../src/shadows';
-import { Road } from '../src/road';
-import { Vehicle } from '../src/driving';
-import { EventScheduler } from '../src/events';
+import { SunShadows } from '../src/world/shadows';
+import { Road } from '../src/world/road';
+import { Vehicle } from '../src/driving/driving';
+import { EventScheduler } from '../src/encounters/events';
 
 describe('in-page route lifecycle', () => {
   it('moves the same shadow lights and targets without duplicating them or material bindings', () => {

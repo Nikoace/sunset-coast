@@ -1,14 +1,14 @@
 import * as T from 'three';
 import seedrandom from 'seedrandom';
 import { Road } from './road';
-import { CONFIG, SURFACE_BANDS, type Quality } from './config';
+import { CONFIG, SURFACE_BANDS, type Quality } from '../config';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, material } from './models';
 import { SunShadows, GroundContacts, enableObjectShadows } from './shadows';
 import { Ocean } from './ocean';
-import { DrivingPhysics } from './physics';
+import { DrivingPhysics } from '../driving/physics';
 import { CoastLighting } from './lighting';
-import type { VehicleState } from './driving';
+import type { VehicleState } from '../driving/driving';
 import { coastalPlanting, vegetationInstances, plantCollision } from './coastal-vegetation';
 import {
   beachUmbrella,

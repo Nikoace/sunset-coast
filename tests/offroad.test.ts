@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Road } from '../src/road';
-import { Vehicle, neutralInput } from '../src/driving';
+import { Road } from '../src/world/road';
+import { Vehicle, neutralInput } from '../src/driving/driving';
 
 const road = new Road();
 function carAt(offset: number, speed = 25, distance = 0) {

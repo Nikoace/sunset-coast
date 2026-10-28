@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { CONFIG, type Quality } from './config';
+import { CONFIG, type Quality } from '../config';
 import { Road } from './road';
 
 /** Dense shore rings, sparse horizon rings: geometry follows the existing coastline. */

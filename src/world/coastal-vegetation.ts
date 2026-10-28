@@ -3,7 +3,7 @@ import seedrandom from 'seedrandom';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { material } from './models';
 import { Road } from './road';
-import { CONFIG } from './config';
+import { CONFIG } from '../config';
 
 export type VegetationKind = 'coconut' | 'almond' | 'pine' | 'fir' | 'pandanus' | 'grass' | 'shrub';
 export interface Planting {

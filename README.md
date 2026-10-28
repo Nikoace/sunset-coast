@@ -71,7 +71,7 @@ npm run format
 
 使用 Vite、TypeScript、Three.js、cannon-es、seedrandom、Vitest 和 Prettier。没有后端或前端 UI 框架；依赖版本以 `package-lock.json` 为准。
 
-- [模块与扩展说明](docs/architecture.md)
+- [工程目录、模块与扩展说明](docs/architecture.md)
 - [验证记录与范围](docs/verification.md)
 
 开发模式打开 `/?debug=1&seed=example`，可以在浏览器控制台使用 `coastDebug`；调试时省略种子默认使用固定 `coast-debug`，追加 `&events=fast` 缩短事件等待。生产构建不暴露调试入口。

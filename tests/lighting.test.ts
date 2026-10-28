@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Group, MeshStandardMaterial, Scene, Vector3 } from 'three';
-import { CoastLighting } from '../src/lighting';
-import { Vehicle } from '../src/driving';
-import { Road } from '../src/road';
-import { carModel } from '../src/models';
-import { VehicleEffects } from '../src/vehicle-effects';
+import { CoastLighting } from '../src/world/lighting';
+import { Vehicle } from '../src/driving/driving';
+import { Road } from '../src/world/road';
+import { carModel } from '../src/world/models';
+import { VehicleEffects } from '../src/driving/vehicle-effects';
 
 describe('vehicle and coastal lighting', () => {
   it('keeps headlights outside the hidden cockpit model and follows the vehicle heading', () => {

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { CONFIG, type Quality } from './config';
-import type { VehicleState } from './driving';
+import { CONFIG, type Quality } from '../config';
+import type { VehicleState } from '../driving/driving';
 type Lamp = { position: T.Vector3; distance: number };
 
 /** Fixed light counts avoid shader recompilation as street lamps enter the view. */

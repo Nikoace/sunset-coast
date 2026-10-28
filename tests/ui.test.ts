@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { UI, preferences } from '../src/ui';
-import { Road } from '../src/road';
+import { UI, preferences } from '../src/presentation/ui';
+import { Road } from '../src/world/road';
 import { Vector3 } from 'three';
-import type { VehicleState } from '../src/driving';
+import type { VehicleState } from '../src/driving/driving';
 
 afterEach(() => vi.unstubAllGlobals());
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { SunShadows } from './shadows';
-import type { Quality } from './config';
+import type { Quality } from '../config';
 
 export class DayNightClock {
   hour: number;

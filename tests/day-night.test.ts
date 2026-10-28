@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DayNightClock, daylight } from '../src/day-night';
+import { DayNightClock, daylight } from '../src/world/day-night';
 
 describe('lake daylight', () => {
   it('takes thirty active minutes per day and wraps midnight', () => {

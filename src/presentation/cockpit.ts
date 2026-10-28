@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { clockText } from './day-night';
+import { clockText } from '../world/day-night';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Quality } from './config';
-import type { VehicleState } from './driving';
+import type { Quality } from '../config';
+import type { VehicleState } from '../driving/driving';
 
 export function cockpitReadings(state: VehicleState, cruise: boolean) {
   return {

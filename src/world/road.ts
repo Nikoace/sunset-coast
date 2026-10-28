@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
-import { CONFIG, surfaceHeight } from './config';
+import { CONFIG, surfaceHeight } from '../config';
 import { ROUTES, type RouteDefinition, type Region } from './routes';
 import { LakeTerrain } from './lake-terrain';
 export type { Region } from './routes';

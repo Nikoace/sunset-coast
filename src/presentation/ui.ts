@@ -1,8 +1,8 @@
-import type { CameraMode, Quality } from './config';
-import type { VehicleState } from './driving';
-import { Road } from './road';
-import { REGION_LABELS, ROUTES } from './routes';
-import { clockText } from './day-night';
+import type { CameraMode, Quality } from '../config';
+import type { VehicleState } from '../driving/driving';
+import { Road } from '../world/road';
+import { REGION_LABELS, ROUTES } from '../world/routes';
+import { clockText } from '../world/day-night';
 export type AppMode = 'start' | 'driving' | 'paused' | 'rest';
 export interface Preferences {
   environment: number;

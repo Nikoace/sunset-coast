@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { eventDefinitions, type Encounter, type EventKind } from './events';
-import { Road, createRoadSample } from './road';
-import { box, carModel, material } from './models';
-import { sign } from './world';
-import { GroundContacts, enableObjectShadows } from './shadows';
-import { CONFIG } from './config';
-import type { DrivingPhysics } from './physics';
+import { Road, createRoadSample } from '../world/road';
+import { box, carModel, material } from '../world/models';
+import { sign } from '../world/world';
+import { GroundContacts, enableObjectShadows } from '../world/shadows';
+import { CONFIG } from '../config';
+import type { DrivingPhysics } from '../driving/physics';
 import type { Body } from 'cannon-es';
 
 function makeBird() {

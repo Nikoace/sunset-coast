@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
-import { oceanGeometry } from '../src/ocean';
-import { Road } from '../src/road';
+import { oceanGeometry } from '../src/world/ocean';
+import { Road } from '../src/world/road';
 
 describe('coastline and water joins', () => {
   const road = new Road();

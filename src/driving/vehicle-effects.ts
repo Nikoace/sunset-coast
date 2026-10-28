@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { CONFIG, type Quality } from './config';
-import { Road, createRoadSample } from './road';
+import { CONFIG, type Quality } from '../config';
+import { Road, createRoadSample } from '../world/road';
 import type { VehicleState } from './driving';
 
 /** One fixed particle buffer for dust, sand and spray; no growing trail geometry. */

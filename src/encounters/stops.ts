@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
-import { Road } from './road';
-import type { VehicleState } from './driving';
-import type { StopDefinition } from './routes';
+import { Road } from '../world/road';
+import type { VehicleState } from '../driving/driving';
+import type { StopDefinition } from '../world/routes';
 
 export class FixedStops {
   active: StopDefinition | null = null;

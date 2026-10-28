@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
-import { Road, type Region } from './road';
-import type { VehicleState } from './driving';
-import { CONFIG } from './config';
+import { Road, type Region } from '../world/road';
+import type { VehicleState } from '../driving/driving';
+import { CONFIG } from '../config';
 
 export type EventKind = 'dolphins' | 'birds' | 'sailboat' | 'coffee' | 'lookout' | 'fireflies';
 export interface EventDefinition {

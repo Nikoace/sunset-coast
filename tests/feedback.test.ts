@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MeshPhysicalMaterial, PerspectiveCamera, Scene, Texture } from 'three';
-import { CameraRig } from '../src/camera';
-import { Ocean } from '../src/ocean';
-import { EventVisuals } from '../src/event-visuals';
-import { EventScheduler } from '../src/events';
-import { Vehicle } from '../src/driving';
-import { Road } from '../src/road';
+import { CameraRig } from '../src/presentation/camera';
+import { Ocean } from '../src/world/ocean';
+import { EventVisuals } from '../src/encounters/event-visuals';
+import { EventScheduler } from '../src/encounters/events';
+import { Vehicle } from '../src/driving/driving';
+import { Road } from '../src/world/road';
 
 afterEach(() => vi.unstubAllGlobals());
 function canvasStub() {

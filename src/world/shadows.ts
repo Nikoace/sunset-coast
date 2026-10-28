@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
-import { CONFIG, type Quality } from './config';
+import { CONFIG, type Quality } from '../config';
 
 /** Official cascades supply distance fading and texel-stable camera tracking. */
 export class SunShadows {

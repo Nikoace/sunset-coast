@@ -10,7 +10,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import { SunShadows, enableObjectShadows, GroundContacts } from '../src/shadows';
+import { SunShadows, enableObjectShadows, GroundContacts } from '../src/world/shadows';
 
 describe('scene shadow integration', () => {
   it('registers existing and late-created lit materials without touching custom shaders', () => {

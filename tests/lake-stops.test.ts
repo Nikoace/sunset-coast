@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Road } from '../src/road';
-import { ROUTES } from '../src/routes';
-import { Vehicle } from '../src/driving';
-import { FixedStops } from '../src/stops';
-import { EventScheduler, eventAllowed, eventDefinitions } from '../src/events';
+import { Road } from '../src/world/road';
+import { ROUTES } from '../src/world/routes';
+import { Vehicle } from '../src/driving/driving';
+import { FixedStops } from '../src/encounters/stops';
+import { EventScheduler, eventAllowed, eventDefinitions } from '../src/encounters/events';
 
 describe('permanent lake stops and timed encounters', () => {
   const road = new Road(ROUTES.lake);

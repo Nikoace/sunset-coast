@@ -4,7 +4,7 @@ import { Road } from './road';
 import { box, material } from './models';
 import { vegetationInstances, type Planting } from './coastal-vegetation';
 import { rippleNormals, duskEnvironment } from './ocean';
-import { DrivingPhysics } from './physics';
+import { DrivingPhysics } from '../driving/physics';
 import { GroundContacts, enableObjectShadows } from './shadows';
 import { CoastLighting } from './lighting';
 

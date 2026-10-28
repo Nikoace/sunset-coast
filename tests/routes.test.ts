@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROUTES, routeFromSearch, routeUrl } from '../src/routes';
-import { Road } from '../src/road';
+import { ROUTES, routeFromSearch, routeUrl } from '../src/world/routes';
+import { Road } from '../src/world/road';
 
 describe('route selection', () => {
   it('defaults safely and preserves development parameters when switching', () => {
