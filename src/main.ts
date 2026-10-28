@@ -14,12 +14,14 @@ import { prepareGraphics } from './warmup';
 import { VehicleEffects } from './vehicle-effects';
 import './style.css';
 import { routeFromSearch, routeUrl } from './routes';
+import { FixedStops } from './stops';
 
 async function boot() {
   const road = new Road(routeFromSearch(location.search)),
     rig = new CameraRig(),
     world = new World(road, rig.camera),
     vehicle = new Vehicle(road, world.physics),
+    stops = new FixedStops(road),
     sound = new Ambience(),
     prefs = preferences();
   const renderer = new T.WebGLRenderer({
@@ -42,6 +44,8 @@ async function boot() {
     road,
     seedrandom(params.get('seed') ?? (debug ? 'coast-debug' : String(Date.now()))),
     debug && params.get('events') === 'fast' ? 12 : 1,
+    undefined,
+    () => world.clock?.hour ?? road.route.initialHour,
   );
   scheduler.setEnabled(prefs.events);
   const eventVisuals = new EventVisuals(
@@ -76,7 +80,7 @@ async function boot() {
     if (key === 'events') {
       scheduler.setEnabled(prefs.events);
       eventVisuals.sync(scheduler.active);
-      if (!prefs.events && settingsReturn === 'rest') settingsReturn = 'driving';
+      if (!prefs.events && settingsReturn === 'rest' && !stops.active) settingsReturn = 'driving';
     }
   });
   const input = new Input((key) => {
@@ -102,6 +106,8 @@ async function boot() {
   function action(name: string) {
     if (name.startsWith('time-') && world.clock) {
       world.clock.setHour(Number(name.slice(5)));
+      scheduler.update(0, vehicle.state, false, eventVisuals.visible(rig.camera));
+      eventVisuals.sync(scheduler.active);
       ui.updateTime(world.clock.hour);
       return;
     }
@@ -152,7 +158,13 @@ async function boot() {
     }
     if (name === 'cruise' && mode === 'driving') {
       cruise = !cruise;
-      ui.toast(cruise ? '巡航已开启，交给海岸线吧' : '方向盘交还给你');
+      ui.toast(
+        cruise
+          ? road.route.id === 'lake'
+            ? '巡航已开启，沿着湖岸慢慢走'
+            : '巡航已开启，交给海岸线吧'
+          : '方向盘交还给你',
+      );
     }
     if (name === 'camera' && mode === 'driving') {
       prefs.camera = prefs.camera === 'chase' ? 'cockpit' : 'chase';
@@ -177,15 +189,24 @@ async function boot() {
       setMode(settingsReturn);
       if (mode === 'driving' || mode === 'rest') void resumeAudio();
     }
-    if (name === 'interact' && mode === 'driving' && scheduler.canInteract(vehicle.state)) {
+    if (
+      name === 'interact' &&
+      mode === 'driving' &&
+      (stops.canInteract(vehicle.state) || scheduler.canInteract(vehicle.state))
+    ) {
+      stops.enter(vehicle.state);
       vehicle.stop();
       cruise = false;
       setMode('rest');
       sound.cue('rest');
-      document.querySelector('#rest-title')!.textContent =
-        scheduler.active!.kind === 'coffee' ? '一杯咖啡，半刻闲暇。' : '把时间交给海风。';
+      document.querySelector('#rest-title')!.textContent = stops.active
+        ? `${stops.active.title}，坐一会儿。`
+        : scheduler.active!.kind === 'coffee'
+          ? '一杯咖啡，半刻闲暇。'
+          : '把时间交给海风。';
     }
     if (name === 'leave-rest' && mode === 'rest') {
+      stops.leave();
       scheduler.finish();
       eventVisuals.sync(null);
       setMode('driving');
@@ -290,6 +311,7 @@ async function boot() {
           mode,
           route: road.route.id,
           hour: world.clock?.hour ?? road.route.initialHour,
+          restingStop: stops.active?.id ?? null,
           position: vehicle.state.position.toArray(),
           cruise,
           speed: vehicle.state.speed,
@@ -320,6 +342,8 @@ async function boot() {
             pitch: vehicle.state.pitch,
             roll: vehicle.state.roll,
             impact: vehicle.state.impact,
+            groundPitch: vehicle.state.groundPitch,
+            groundRoll: vehicle.state.groundRoll,
             obstacles: world.physics.obstacleCount,
             activeObstacles: world.physics.activeCount,
           },
@@ -336,6 +360,15 @@ async function boot() {
         force: (kind: EventKind) => {
           scheduler.force(kind, vehicle.state);
           eventVisuals.sync(scheduler.active);
+        },
+        stop: (id: string) => {
+          const stop = road.route.stops.find((s) => s.id === id);
+          if (stop) {
+            vehicle.teleport(stop.fraction * road.length, stop.offset);
+            effects.clear();
+            cruise = false;
+            rig.snap();
+          }
         },
         visit: () => {
           if (scheduler.active) {
@@ -362,6 +395,8 @@ async function boot() {
       },
     });
   const shadowNear = createRoadSample();
+  const shadowRotation = new T.Euler(0, 0, 0, 'YXZ'),
+    shadowPlane = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
   let last = performance.now(),
     uiTime = 0;
   renderer.setAnimationLoop((now) => {
@@ -378,10 +413,14 @@ async function boot() {
     contactShadow.position.copy(state.position);
     contactShadow.position.y =
       road.groundHeight(state.position, road.nearest(state.position, shadowNear)) + 0.022;
-    contactShadow.rotation.set(-Math.PI / 2, 0, state.heading);
+    contactShadow.quaternion
+      .setFromEuler(
+        shadowRotation.set(state.groundPitch ?? 0, state.heading, state.groundRoll ?? 0),
+      )
+      .multiply(shadowPlane);
     car.visible = prefs.camera !== 'cockpit' || mode === 'rest';
     effects.update(car, state, mode === 'driving' ? dt : 0);
-    const restView = mode === 'rest' ? eventVisuals.restView(time) : null;
+    const restView = mode === 'rest' ? (stops.restView() ?? eventVisuals.restView(time)) : null;
     rig.update(state, prefs.camera, dt, restView);
     if (rig.dashboard.visible) rig.cockpit.update(state, cruise, mode === 'paused' ? 0 : dt);
     world.update(mode === 'paused' ? 0 : dt, state);
@@ -392,11 +431,24 @@ async function boot() {
     uiTime += dt;
     if (uiTime > 0.1) {
       ui.update(state, cruise, prefs.camera);
-      if (world.clock) ui.updateTime(world.clock.hour);
+      if (world.clock) {
+        ui.updateTime(world.clock.hour);
+        if (rig.dashboard.visible) rig.cockpit.updateClock(world.clock.hour);
+      }
       uiTime = 0;
       const event = scheduler.active,
         near = event && event.position.distanceTo(state.position) < (event.interactive ? 110 : 150);
-      ui.hint(mode === 'driving' && near ? event.title : null, scheduler.canInteract(state));
+      const stop = stops.nearby(state);
+      ui.hint(
+        mode === 'driving'
+          ? stop
+            ? `${stop.title} · 可以歇一会儿`
+            : near
+              ? event.title
+              : null
+          : null,
+        stops.canInteract(state) || scheduler.canInteract(state),
+      );
       if (near && event !== notifiedEncounter) {
         if (event.kind === 'birds' || event.kind === 'dolphins') sound.cue(event.kind);
         notifiedEncounter = event;

@@ -19,7 +19,7 @@ export class DayNightClock {
   }
 }
 export function daylight(hour: number) {
-  return T.MathUtils.smoothstep(Math.sin(((hour - 6) / 24) * Math.PI * 2), -0.12, 0.35);
+  return T.MathUtils.smoothstep(Math.sin(((hour - 6) / 24) * Math.PI * 2), -0.3, 0.2);
 }
 export function clockText(hour: number) {
   const minutes = Math.floor(hour * 60) % 1440;

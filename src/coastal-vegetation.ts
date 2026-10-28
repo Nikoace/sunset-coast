@@ -5,7 +5,7 @@ import { material } from './models';
 import { Road } from './road';
 import { CONFIG } from './config';
 
-export type VegetationKind = 'coconut' | 'almond' | 'pine' | 'pandanus' | 'grass' | 'shrub';
+export type VegetationKind = 'coconut' | 'almond' | 'pine' | 'fir' | 'pandanus' | 'grass' | 'shrub';
 export interface Planting {
   kind: VegetationKind;
   position: T.Vector3;
@@ -122,7 +122,18 @@ function leaves(count: number, length: number, feathered: boolean) {
 export function vegetationModel(kind: VegetationKind) {
   const root = new T.Group();
   root.name = `Coastal ${kind}`;
-  if (kind === 'coconut') {
+  if (kind === 'fir') {
+    branch(root, new T.Vector3(), new T.Vector3(0, 9, 0), 0.36, 0.12);
+    for (let i = 0; i < 4; i++) {
+      const crown = new T.Mesh(
+        new T.ConeGeometry(2.4 - i * 0.4, 3.8 - i * 0.25, 7),
+        material(i % 2 ? '#476d5d' : '#517963'),
+      );
+      crown.position.y = 3.1 + i * 1.65;
+      crown.rotation.y = i * 0.7;
+      root.add(crown);
+    }
+  } else if (kind === 'coconut') {
     const center = (t: number) => new T.Vector3(0.95 * t * t, t * 9, 0.32 * Math.sin(t * Math.PI));
     for (let i = 0; i < 9; i++)
       branch(root, center(i / 9), center((i + 1) / 9), 0.25 - i * 0.008, 0.24 - i * 0.008);
@@ -336,7 +347,15 @@ export function coastalPlanting(road: Road, seed = 'coastal-botany-v2') {
 export function vegetationInstances(plan: Planting[], cellSize = 220) {
   const root = new T.Group();
   root.name = 'Coastal planting';
-  const kinds: VegetationKind[] = ['coconut', 'almond', 'pine', 'pandanus', 'grass', 'shrub'];
+  const kinds: VegetationKind[] = [
+    'coconut',
+    'almond',
+    'pine',
+    'fir',
+    'pandanus',
+    'grass',
+    'shrub',
+  ];
   const dummy = new T.Object3D();
   for (const kind of kinds) {
     const model = vegetationModel(kind);

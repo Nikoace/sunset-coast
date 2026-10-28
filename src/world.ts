@@ -287,7 +287,13 @@ export class World {
       s.add(this.lake.group, this.contacts.build());
       this.landscape = { planting: this.lake.planting, beachAreas: 0, boardwalks: 1, houses: 1 };
       this.staticBatches = batchStaticMeshes(this.lake.group);
+      const waterHook = this.lake.waterMaterial.onBeforeCompile;
       this.shadows.register(s);
+      const csmHook = this.lake.waterMaterial.onBeforeCompile;
+      this.lake.waterMaterial.onBeforeCompile = (shader, renderer) => {
+        csmHook.call(this.lake!.waterMaterial, shader, renderer);
+        waterHook.call(this.lake!.waterMaterial, shader, renderer);
+      };
       return;
     }
     const surface = CONFIG.surface;

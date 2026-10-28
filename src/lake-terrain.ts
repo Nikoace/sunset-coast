@@ -21,7 +21,7 @@ export class LakeTerrain {
       for (let x = 0; x < this.columns; x++) {
         const p = project(this.minX + x * this.step, this.minZ + z * this.step);
         const land = lakeElevation(p.fraction);
-        const shore = MathUtils.smoothstep(p.offset, -150, -32);
+        const shore = MathUtils.smoothstep(p.offset, -68 - (land - 1.5) * 4.1, -32);
         const distant = MathUtils.smoothstep(p.offset, 130, 300);
         this.heights[z * this.columns + x] = MathUtils.lerp(
           -0.15,

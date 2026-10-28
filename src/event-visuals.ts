@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { EVENT_DEFINITIONS, type Encounter, type EventKind } from './events';
+import { eventDefinitions, type Encounter, type EventKind } from './events';
 import { Road, createRoadSample } from './road';
 import { box, carModel, material } from './models';
 import { sign } from './world';
@@ -100,11 +100,27 @@ export class EventVisuals {
     private physics?: DrivingPhysics,
   ) {}
   prepare() {
-    for (const definition of EVENT_DEFINITIONS) this.model(definition);
+    for (const definition of eventDefinitions(this.road)) this.model(definition);
   }
   private model(event: Pick<Encounter, 'kind' | 'interactive'>) {
     if (!this.pool.has(event.kind)) {
       const group = new T.Group();
+      if (event.kind === 'fireflies') {
+        const geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.BufferAttribute(new Float32Array(64 * 3), 3));
+        const points = new T.Points(
+          geo,
+          new T.PointsMaterial({
+            color: '#f0edaa',
+            size: 0.22,
+            sizeAttenuation: true,
+            transparent: true,
+            opacity: 0.85,
+            depthWrite: false,
+          }),
+        );
+        group.add(points);
+      }
       if (event.kind === 'birds')
         for (let i = 0; i < 9; i++) {
           const bird = makeBird();
@@ -182,6 +198,19 @@ export class EventVisuals {
     if (!this.group || !this.current) return;
     const kind = this.current.kind,
       age = this.current.age;
+    if (kind === 'fireflies') {
+      const points = this.group.children[0] as T.Points<T.BufferGeometry, T.PointsMaterial>;
+      const attribute = points.geometry.getAttribute('position');
+      for (let i = 0; i < attribute.count; i++)
+        attribute.setXYZ(
+          i,
+          Math.sin(i * 2.39 + time * 0.13) * 15,
+          1.2 + (Math.sin(i * 1.17 + time * 0.7) + 1) * 1.8,
+          Math.cos(i * 2.76 + time * 0.1) * 12,
+        );
+      attribute.needsUpdate = true;
+      points.material.opacity = 0.6 + Math.sin(time * 0.9) * 0.25;
+    }
     if (kind === 'birds')
       this.group.children.forEach((bird, i) => {
         bird.position.set(

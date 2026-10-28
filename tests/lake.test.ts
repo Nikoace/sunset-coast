@@ -4,6 +4,7 @@ import { ROUTES } from '../src/routes';
 import { Road } from '../src/road';
 import { lakeElevation } from '../src/lake-terrain';
 import { Vehicle, cruiseInput } from '../src/driving';
+import { lakePaving } from '../src/lake-scenery';
 
 describe('lake terrain and slopes', () => {
   const road = new Road(ROUTES.lake);
@@ -42,6 +43,19 @@ describe('lake terrain and slopes', () => {
       );
     }
     expect(road.surfaceAt(new Vector3(0, 0, 0)).water).toBe(1);
+  });
+  it('keeps paved slope triangles and nearest projections on the driving surface', () => {
+    const meshes = lakePaving(road);
+    for (const mesh of meshes) mesh.updateMatrixWorld();
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    for (const f of [0.28, 0.35, 0.43, 0.63, 0.7, 0.78])
+      for (const offset of [-5, -2, 0, 2, 5]) {
+        const point = road.sample(f * road.length, offset).point;
+        ray.ray.origin.copy(point).setY(100);
+        const hit = ray.intersectObjects(meshes)[0];
+        expect(Math.abs(hit.point.y - road.groundHeight(point))).toBeLessThan(0.02);
+        if (offset === 0) expect(road.nearest(point).point.distanceTo(point)).toBeLessThan(1e-6);
+      }
   });
   it.each(['coast', 'lake'] as const)(
     'cruises three full %s laps without leaving its lane',

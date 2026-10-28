@@ -131,6 +131,8 @@ export class Road {
           (this.cumulative[this.bestSegment + 1] - this.cumulative[this.bestSegment]),
     );
     out.offset = (x - out.point.x) * out.right.x + (z - out.point.z) * out.right.z;
+    if (this.lakeTerrain)
+      out.point.y = this.lakeTerrain.sample(out.point.x, out.point.z).height + 0.04;
     return out;
   }
   private frame(segment: number, fraction: number, out: RoadSample) {

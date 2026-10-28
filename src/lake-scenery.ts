@@ -28,6 +28,9 @@ function ribbon(road: Road, left: number, right: number, lift: number, color: st
   mesh.receiveShadow = true;
   return mesh;
 }
+export function lakePaving(road: Road) {
+  return [ribbon(road, -6.3, 6.3, 0.01, '#a8a68b'), ribbon(road, -5.5, 5.5, 0.04, '#697775')];
+}
 export class LakeScenery {
   readonly group = new T.Group();
   readonly environment = duskEnvironment();
@@ -58,10 +61,25 @@ export class LakeScenery {
     ground.name = 'Lake shared height field';
     ground.receiveShadow = true;
     this.group.add(ground);
-    this.group.add(
-      ribbon(road, -6.3, 6.3, 0.01, '#a8a68b'),
-      ribbon(road, -5.5, 5.5, 0.04, '#697775'),
-    );
+    const beyond = new T.Shape();
+    beyond.moveTo(-10000, -10000);
+    beyond.lineTo(10000, -10000);
+    beyond.lineTo(10000, 10000);
+    beyond.lineTo(-10000, 10000);
+    beyond.closePath();
+    const hole = new T.Path();
+    hole.moveTo(-1400, -1104);
+    hole.lineTo(-1400, 1104);
+    hole.lineTo(1400, 1104);
+    hole.lineTo(1400, -1104);
+    hole.closePath();
+    beyond.holes.push(hole);
+    const outside = new T.Mesh(new T.ShapeGeometry(beyond), material('#829774'));
+    outside.rotation.x = -Math.PI / 2;
+    outside.position.y = 1.5;
+    outside.receiveShadow = true;
+    this.group.add(outside);
+    this.group.add(...lakePaving(road));
     for (const side of [-1, 1])
       this.group.add(ribbon(road, side * 5.02 - 0.06, side * 5.02 + 0.06, 0.057, '#e1dbbc'));
     const markingGeo = new T.BoxGeometry(0.12, 0.008, 4),
@@ -112,10 +130,11 @@ export class LakeScenery {
       )
         continue;
       const p = road.sample(d, offset).point;
+      if (offset < 0 && road.region(d) !== 'forest') continue;
       const h = road.groundHeight(p);
       if (h < 0.3) continue;
       p.y = h;
-      const kind = random() < 0.7 ? 'pine' : 'almond',
+      const kind = random() < 0.7 ? 'fir' : 'almond',
         scale = 0.9 + random() * 1.3;
       plants.push({ kind, position: p, scale, rotation: random() * 6.28, distance: d, offset });
       physics.addTrunk(p, 0.4 * scale, 7 * scale);
@@ -130,8 +149,16 @@ export class LakeScenery {
       700,
     );
     for (let i = 0; i < reeds.count; i++) {
-      const d = random() * road.length,
-        p = road.sample(d, -130 - random() * 18).point;
+      const d = random() * road.length;
+      let low = -160,
+        high = -32;
+      for (let j = 0; j < 9; j++) {
+        const mid = (low + high) / 2,
+          p = road.sample(d, mid).point;
+        if (road.groundHeight(p) > 0.08) high = mid;
+        else low = mid;
+      }
+      const p = road.sample(d, (low + high) / 2 + random() * 2).point;
       p.y = road.groundHeight(p) + 0.8;
       dummy.position.copy(p);
       dummy.rotation.set(0, random() * 6.28, (random() - 0.5) * 0.12);
@@ -157,6 +184,30 @@ export class LakeScenery {
       props.position.copy(road.sample(d, -29).point);
       props.position.y = road.groundHeight(props.position);
       props.rotation.y = bay.rotation.y;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#52685b';
+      context.fillRect(0, 0, 512, 128);
+      context.fillStyle = '#eee3c6';
+      context.font = '32px sans-serif';
+      context.textAlign = 'center';
+      context.fillText(stop.title, 256, 54);
+      context.font = '16px sans-serif';
+      context.fillText('停一会儿 · TAKE YOUR TIME', 256, 94);
+      const sign = new T.Mesh(
+        new T.BoxGeometry(4.8, 1.2, 0.12),
+        new T.MeshStandardMaterial({ map: new T.CanvasTexture(canvas), roughness: 1 }),
+      );
+      sign.position.copy(road.sample(d + 10, -21).point);
+      sign.position.y = road.groundHeight(sign.position) + 2.4;
+      sign.rotation.y = bay.rotation.y + Math.PI / 2;
+      const post = box(0.14, 2.4, 0.14, '#796d56');
+      post.position.copy(sign.position);
+      post.position.y -= 1.2;
+      this.group.add(sign, post);
+      physics.addTrunk(post.position.clone().add(new T.Vector3(0, -1.2, 0)), 0.1, 2.4);
       if (stop.kind === 'coffee') {
         props.add(box(9, 5, 9, '#9b8060', 0, 2.5), box(9.6, 0.3, 9.6, '#5d7169', 0, 5.2));
         const roof = new T.Mesh(new T.ConeGeometry(7, 3, 4), material('#526b62'));
@@ -175,6 +226,17 @@ export class LakeScenery {
           props.add(glass);
         }
         props.add(box(0.08, 3, 1.5, '#62746a', 4.56, 1.5));
+        props.add(
+          box(2, 0.12, 2, '#b69a72', 7, 0.9, 0),
+          box(0.18, 0.9, 0.18, '#6f7761', 7, 0.45, 0),
+        );
+        const cup = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.28, 10), material('#e9dcc0'));
+        cup.position.set(7, 1.1, 0);
+        props.add(cup);
+        const tablePosition = new T.Vector3(7, 0.5, 0)
+          .applyAxisAngle(T.Object3D.DEFAULT_UP, props.rotation.y)
+          .add(props.position);
+        physics.addBox(tablePosition, new T.Vector3(2, 1, 2), props.rotation.y);
         physics.addBox(
           props.position.clone().add(new T.Vector3(0, 2.5, 0)),
           new T.Vector3(9, 5, 9),
@@ -203,6 +265,12 @@ export class LakeScenery {
       this.group.add(props);
       contacts.add(props.position, 12, 12, props.rotation.y);
     }
+    const lampMaterial = new T.MeshStandardMaterial({
+      color: '#e8d2a1',
+      emissive: '#ffca7b',
+      emissiveIntensity: 0.1,
+    });
+    this.windows.push(lampMaterial);
     for (let d = 25; d < road.length; d += 90) {
       const p = road.sample(d, 8).point;
       p.y = road.groundHeight(p);
@@ -210,6 +278,7 @@ export class LakeScenery {
       pole.position.copy(p);
       pole.position.y += 3;
       const top = box(0.9, 0.2, 0.6, '#e8d2a1');
+      top.material = lampMaterial;
       top.position.copy(p);
       top.position.y += 6;
       this.group.add(pole, top);
