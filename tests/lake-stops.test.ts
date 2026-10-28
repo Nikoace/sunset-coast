@@ -7,6 +7,33 @@ import { EventScheduler, eventAllowed, eventDefinitions } from '../src/encounter
 
 describe('permanent lake stops and timed encounters', () => {
   const road = new Road(ROUTES.lake);
+  it('restores a fixed stop by id after clearing a scene session', () => {
+    const stops = new FixedStops(road);
+    stops.restore('ridge');
+    const view = stops.restView()!.position.clone();
+    stops.leave();
+    expect(stops.restView()).toBeNull();
+    stops.restore('ridge');
+    expect(stops.restView()!.position).toEqual(view);
+    stops.restore(null);
+    expect(stops.active).toBeNull();
+  });
+  it('places fireflies on the wooded outer bank rather than over the lake', () => {
+    const car = new Vehicle(road);
+    const scheduler = new EventScheduler(
+      road,
+      () => 0.4,
+      1,
+      undefined,
+      () => 22,
+    );
+    scheduler.force('fireflies', car.state);
+    const encounter = scheduler.active!;
+    const offset = road.nearest(encounter.position).offset;
+    expect(offset).toBeGreaterThanOrEqual(18);
+    expect(offset).toBeLessThanOrEqual(40);
+    expect(road.surfaceAt(encounter.position).water).toBe(0);
+  });
   it('keeps all three stops usable with random events disabled', () => {
     const car = new Vehicle(road),
       stops = new FixedStops(road),

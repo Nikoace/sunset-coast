@@ -292,6 +292,26 @@ export class UI {
     document.querySelector<HTMLElement>('#pause-panel')!.hidden = mode !== 'paused';
     document.querySelector<HTMLElement>('#rest-panel')!.hidden = mode !== 'rest';
   }
+  focusMode(mode: AppMode, preferred: Element | null = null) {
+    const available = (node: Element | null): node is HTMLElement =>
+      node instanceof HTMLElement &&
+      node.isConnected &&
+      node.tabIndex >= 0 &&
+      !node.closest('[hidden], [inert]') &&
+      !node.hasAttribute('disabled');
+    const action =
+      mode === 'start'
+        ? 'start'
+        : mode === 'rest'
+          ? 'leave-rest'
+          : mode === 'paused'
+            ? 'resume'
+            : 'pause';
+    const target = available(preferred)
+      ? preferred
+      : document.querySelector<HTMLElement>(`[data-action="${action}"]`);
+    if (available(target)) target.focus({ preventScroll: true });
+  }
   update(state: VehicleState, cruise: boolean, camera: CameraMode) {
     if (camera !== this.lastCamera) {
       document.body.dataset.camera = camera;

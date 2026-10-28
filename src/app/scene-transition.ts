@@ -10,12 +10,20 @@ export class SceneTransition {
   capture(canvas: HTMLCanvasElement) {
     this.frame.width = canvas.width;
     this.frame.height = canvas.height;
-    this.frame.getContext('2d')!.drawImage(canvas, 0, 0);
+    try {
+      const context = this.frame.getContext('2d');
+      if (!context) throw new Error('Scene transition requires a 2D canvas');
+      context.drawImage(canvas, 0, 0);
+    } catch (error) {
+      this.frame.hidden = true;
+      throw error;
+    }
     this.frame.style.transition = 'none';
     this.frame.style.opacity = '1';
     this.frame.hidden = false;
   }
   async reveal() {
+    if (this.frame.hidden) return;
     this.frame.style.transition = 'opacity 220ms ease';
     this.frame.style.opacity = '0';
     await new Promise((resolve) => setTimeout(resolve, 240));

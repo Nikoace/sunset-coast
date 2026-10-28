@@ -169,7 +169,7 @@ export class Vehicle {
   }
   private synchronize(clearImpact = true) {
     const s = this.state;
-    s.position.y = this.road.groundHeight(s.position);
+    s.position.y = this.road.surfaceAt(s.position, undefined, this.surface).height;
     this.groundPose();
     this.body.position.set(s.position.x, s.position.y + 0.85, s.position.z);
     this.body.quaternion.setFromEuler(0, s.heading, 0);
@@ -288,7 +288,7 @@ export class Vehicle {
   }
   private groundPose() {
     const s = this.state,
-      n = this.road.surfaceAt(s.position, undefined, this.surface).normal!;
+      n = this.surface.normal!;
     s.groundPitch = Math.atan2(n.x * Math.sin(s.heading) + n.z * Math.cos(s.heading), n.y);
     s.groundRoll = Math.atan2(-(n.x * Math.cos(s.heading) - n.z * Math.sin(s.heading)), n.y);
   }

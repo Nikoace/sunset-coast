@@ -138,7 +138,7 @@ export class EventScheduler {
     const offset = definition.interactive
       ? 14
       : definition.kind === 'fireflies'
-        ? -75
+        ? 28
         : definition.kind === 'birds'
           ? 10
           : 95;

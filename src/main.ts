@@ -7,7 +7,7 @@ import { World } from './world/world';
 import { CameraRig } from './presentation/camera';
 import { Ambience } from './presentation/audio';
 import { UI, preferences, savePreferences, type AppMode } from './presentation/ui';
-import seedrandom from 'seedrandom';
+import { sessionRandom } from './app/session-random';
 import { EventScheduler, type EventKind } from './encounters/events';
 import { EventVisuals } from './encounters/event-visuals';
 import { prepareGraphics } from './app/warmup';
@@ -29,7 +29,8 @@ async function boot() {
     sound = new Ambience(),
     prefs = preferences();
   const params = new URLSearchParams(location.search),
-    debug = import.meta.env.DEV && params.has('debug');
+    debug = import.meta.env.DEV && params.has('debug'),
+    randomForRoute = sessionRandom(location.search, debug);
   const renderer = new T.WebGLRenderer({
     canvas: document.querySelector<HTMLCanvasElement>('#world')!,
     antialias: true,
@@ -52,7 +53,7 @@ async function boot() {
       effects = new VehicleEffects(road, world.scene);
     const scheduler = new EventScheduler(
       road,
-      seedrandom(params.get('seed') ?? (debug ? 'coast-debug' : String(Date.now()))),
+      randomForRoute(definition.id),
       debug && params.get('events') === 'fast' ? 12 : 1,
       undefined,
       () => world.clock?.hour ?? road.route.initialHour,
@@ -68,9 +69,12 @@ async function boot() {
     return { road, world, vehicle, stops, effects, scheduler, eventVisuals };
   }
   const scenes = new Map<RouteId, ReturnType<typeof buildScene>>();
+  const sceneCacheLimit = 2;
   function sceneFor(id: RouteId) {
     let scene = scenes.get(id);
     if (!scene) {
+      // A third route requires a disposal policy for shared materials, CSM and GPU targets first.
+      if (scenes.size >= sceneCacheLimit) throw new Error('Route cache capacity exceeded');
       scene = buildScene(ROUTES[id]);
       scenes.set(id, scene);
     }
@@ -98,6 +102,7 @@ async function boot() {
   let switching = false,
     routeQueue = Promise.resolve(),
     initialPreparation = Promise.resolve();
+  let pendingHour: number | undefined;
   let notifiedEncounter = scheduler.active;
   const stepper = new FixedStepper();
   const ui = new UI(road, prefs, action, (key, value) => {
@@ -150,18 +155,31 @@ async function boot() {
     const previous = scenes.get(road.route.id)!,
       previousMode = mode,
       previousTime = time,
+      previousStopId = stops.active?.id ?? null,
+      previousTitle = document.querySelector('#rest-title')!.textContent,
+      previousFocus = document.activeElement,
+      previousCruise = cruise,
+      previousPausedReturn = pausedReturn,
+      previousSettingsReturn = settingsReturn,
+      previousRenderTarget = renderer.getRenderTarget(),
+      previousCubeFace = renderer.getActiveCubeFace(),
+      previousMipmap = renderer.getActiveMipmapLevel(),
+      previousViewport = renderer.getViewport(new T.Vector4()),
+      previousAutoClear = renderer.autoClear,
+      previousXr = renderer.xr.enabled,
       settingsWereOpen = !document.querySelector<HTMLElement>('#settings-panel')!.hidden;
-    // Capture synchronously after rendering: the default WebGL drawing buffer is transient.
-    renderer.render(world.scene, rig.camera);
-    transitionFrame.capture(renderer.domElement);
-    if (settingsWereOpen) ui.settings(false);
-    switching = true;
-    input.clear();
-    stepper.clear();
-    sound.suspend();
-    setMode('start');
-    ui.switching(true, ROUTES[id].name);
+    let succeeded = false;
     try {
+      // Capture belongs to the transaction too: a failed 2D copy must remain recoverable.
+      renderer.render(world.scene, rig.camera);
+      transitionFrame.capture(renderer.domElement);
+      if (settingsWereOpen) ui.settings(false);
+      switching = true;
+      input.clear();
+      stepper.clear();
+      sound.suspend();
+      setMode('start');
+      ui.switching(true, ROUTES[id].name);
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
@@ -210,9 +228,21 @@ async function boot() {
       if (writeHistory) history.pushState(null, '', routeUrl(location.href, id));
       renderer.render(world.scene, rig.camera);
       await transitionFrame.reveal();
+      succeeded = true;
     } catch (error) {
+      sound.suspend();
+      // PMREM can throw before its internal cleanup restores the canvas target.
+      renderer.setRenderTarget(previousRenderTarget, previousCubeFace, previousMipmap);
+      renderer.setViewport(previousViewport);
+      renderer.autoClear = previousAutoClear;
+      renderer.xr.enabled = previousXr;
       activate(previous);
       time = previousTime;
+      cruise = previousCruise;
+      pausedReturn = previousPausedReturn;
+      settingsReturn = previousSettingsReturn;
+      stops.restore(previousStopId);
+      document.querySelector('#rest-title')!.textContent = previousTitle;
       resize();
       rig.snap();
       const state = vehicle.renderState(1);
@@ -228,6 +258,7 @@ async function boot() {
       world.update(0, state);
       world.prepareEnvironment(renderer);
       ui.setRoute(road);
+      if (world.clock) ui.updateTime(world.clock.hour);
       setMode(previousMode === 'driving' ? 'paused' : previousMode);
       if (settingsWereOpen) ui.settings(true);
       history.replaceState(null, '', routeUrl(location.href, road.route.id));
@@ -241,19 +272,19 @@ async function boot() {
       stepper.clear();
       interpolation = 1;
       ui.switching(false);
-      document
-        .querySelector<HTMLButtonElement>('[data-action="start"]')
-        ?.focus({ preventScroll: true });
+      if (document.querySelector<HTMLElement>('#settings-panel')!.hidden)
+        ui.focusMode(mode, succeeded ? null : previousFocus);
     }
   }
   window.addEventListener('popstate', () => queueRoute(routeFromSearch(location.search).id, false));
   function action(name: string) {
     if (switching) return;
     if (name.startsWith('time-') && world.clock) {
-      world.clock.setHour(Number(name.slice(5)));
-      scheduler.update(0, vehicle.state, false, eventVisuals.visible(rig.camera));
-      eventVisuals.sync(scheduler.active);
-      ui.updateTime(world.clock.hour);
+      const hour = Number(name.slice(5));
+      if (Number.isFinite(hour)) {
+        pendingHour = hour;
+        ui.updateTime(hour);
+      }
       return;
     }
     if (name === 'route-coast' || name === 'route-lake') {
@@ -458,6 +489,7 @@ async function boot() {
           hour: world.clock?.hour ?? road.route.initialHour,
           restingStop: stops.active?.id ?? null,
           position: vehicle.state.position.toArray(),
+          cameraPosition: rig.camera.position.toArray(),
           cruise,
           speed: vehicle.state.speed,
           heading: vehicle.state.heading,
@@ -467,6 +499,7 @@ async function boot() {
           graphicsPending,
           switching,
           cachedRoutes: [...scenes.keys()],
+          sceneCacheLimit,
           interpolation,
           event: scheduler.active && {
             kind: scheduler.active.kind,
@@ -552,6 +585,12 @@ async function boot() {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (switching) return;
+    if (pendingHour !== undefined) {
+      world.clock?.setHour(pendingHour);
+      pendingHour = undefined;
+      scheduler.update(0, vehicle.state, false, eventVisuals.visible(rig.camera));
+      eventVisuals.sync(scheduler.active);
+    }
     if (mode !== 'paused') time += dt;
     if (mode === 'rest' && !document.hidden) world.clock?.advance(dt, true);
     if (mode === 'driving') interpolation = stepper.advance(dt, simulate);

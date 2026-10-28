@@ -29,6 +29,9 @@ export class FixedStops {
   leave() {
     this.active = null;
   }
+  restore(id: string | null) {
+    this.active = this.road.route.stops.find((stop) => stop.id === id) ?? null;
+  }
   restView() {
     if (!this.active) return null;
     const stop = this.active,
