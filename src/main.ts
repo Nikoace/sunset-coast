@@ -1,8 +1,7 @@
 import * as T from 'three';
-import { Road } from './road';
+import { Road, createRoadSample } from './road';
 import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving';
 import { carModel, carContactShadow } from './models';
-import { CONFIG } from './config';
 import { Input } from './input';
 import { World } from './world';
 import { CameraRig } from './camera';
@@ -12,13 +11,14 @@ import seedrandom from 'seedrandom';
 import { EventScheduler, type EventKind } from './events';
 import { EventVisuals } from './event-visuals';
 import { prepareGraphics } from './warmup';
+import { VehicleEffects } from './vehicle-effects';
 import './style.css';
 
 async function boot() {
   const road = new Road(),
-    vehicle = new Vehicle(road),
     rig = new CameraRig(),
     world = new World(road, rig.camera),
+    vehicle = new Vehicle(road, world.physics),
     sound = new Ambience(),
     prefs = preferences();
   const renderer = new T.WebGLRenderer({
@@ -31,31 +31,47 @@ async function boot() {
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const car = carModel(),
-    contactShadow = carContactShadow();
+    contactShadow = carContactShadow(),
+    effects = new VehicleEffects(road, world.scene);
   world.scene.add(car, contactShadow, rig.camera);
   world.shadows.register(world.scene);
   const params = new URLSearchParams(location.search),
     debug = import.meta.env.DEV && params.has('debug');
   const scheduler = new EventScheduler(
     road,
-    seedrandom(params.get('seed') ?? String(Date.now())),
+    seedrandom(params.get('seed') ?? (debug ? 'coast-debug' : String(Date.now()))),
     debug && params.get('events') === 'fast' ? 12 : 1,
   );
   scheduler.setEnabled(prefs.events);
-  const eventVisuals = new EventVisuals(world.scene, road, (root) => world.shadows.register(root));
+  const eventVisuals = new EventVisuals(
+    world.scene,
+    road,
+    (root) => world.shadows.register(root),
+    world.physics,
+  );
   eventVisuals.prepare();
   let mode: AppMode = 'start',
     cruise = false,
     settingsReturn: AppMode = 'paused',
     pausedReturn: AppMode = 'driving',
-    time = 0;
+    time = 0,
+    interpolation = 1;
+  let graphicsPreparation = Promise.resolve(),
+    graphicsPending = 0,
+    focusRevision = 0;
   let notifiedEncounter = scheduler.active;
   const stepper = new FixedStepper();
   const ui = new UI(road, prefs, action, (key, value) => {
     Object.assign(prefs, { [key]: value });
     savePreferences(prefs);
     sound.volumes(prefs.environment, prefs.engine);
-    if (key === 'quality') resize();
+    if (key === 'quality') {
+      resize();
+      void prepare().catch((error) => {
+        console.error(error);
+        ui.toast('画面准备未完成，请重试切换画质');
+      });
+    }
     if (key === 'events') {
       scheduler.setEnabled(prefs.events);
       eventVisuals.sync(scheduler.active);
@@ -75,6 +91,7 @@ async function boot() {
     mode = next;
     input.clear();
     stepper.clear();
+    interpolation = 1;
     ui.mode(mode);
   }
   async function resumeAudio() {
@@ -82,6 +99,27 @@ async function boot() {
     if (!(await sound.start(rig.camera))) ui.toast('声音暂不可用，你仍可以继续驾驶');
   }
   function action(name: string) {
+    if (graphicsPending && (name === 'start' || name === 'resume' || name === 'close-settings')) {
+      const requestedAtFocus = focusRevision;
+      void graphicsPreparation
+        .then(() => {
+          if (requestedAtFocus !== focusRevision || document.hidden) {
+            const requestedMode =
+              name === 'close-settings'
+                ? settingsReturn
+                : name === 'resume'
+                  ? pausedReturn
+                  : 'driving';
+            if (name === 'close-settings') ui.settings(false);
+            pausedReturn = requestedMode === 'rest' ? 'rest' : 'driving';
+            setMode(requestedMode === 'start' ? 'start' : 'paused');
+            return;
+          }
+          action(name);
+        })
+        .catch(() => ui.toast('画面准备未完成，请重试切换画质'));
+      return;
+    }
     if (name === 'start' || name === 'resume') {
       setMode(name === 'resume' ? pausedReturn : 'driving');
       void resumeAudio();
@@ -100,13 +138,14 @@ async function boot() {
       cruise = !cruise;
       ui.toast(cruise ? '巡航已开启，交给海岸线吧' : '方向盘交还给你');
     }
-    if (name === 'camera') {
+    if (name === 'camera' && mode === 'driving') {
       prefs.camera = prefs.camera === 'chase' ? 'cockpit' : 'chase';
       rig.snap();
       savePreferences(prefs);
     }
     if (name === 'reset' && mode === 'driving') {
       vehicle.reset();
+      effects.clear();
       cruise = false;
       rig.snap();
       ui.toast('已回到公路，慢慢出发');
@@ -123,7 +162,7 @@ async function boot() {
       if (mode === 'driving' || mode === 'rest') void resumeAudio();
     }
     if (name === 'interact' && mode === 'driving' && scheduler.canInteract(vehicle.state)) {
-      vehicle.state.speed = 0;
+      vehicle.stop();
       cruise = false;
       setMode('rest');
       sound.cue('rest');
@@ -137,18 +176,53 @@ async function boot() {
       rig.snap();
     }
   }
+  let width = 0,
+    height = 0,
+    pixelRatio = 0;
   function resize() {
     const eco = prefs.quality === 'eco';
-    renderer.setPixelRatio(Math.min(devicePixelRatio, eco ? 1 : 1.6));
-    renderer.setSize(innerWidth, innerHeight);
+    const ratio = Math.min(devicePixelRatio, eco ? 1 : 1.6);
+    if (ratio !== pixelRatio) renderer.setPixelRatio(ratio);
+    if (width !== innerWidth || height !== innerHeight || ratio !== pixelRatio)
+      renderer.setSize(innerWidth, innerHeight);
+    width = innerWidth;
+    height = innerHeight;
+    pixelRatio = ratio;
     renderer.shadowMap.enabled = !eco;
     world.quality(prefs.quality);
-    rig.camera.aspect = innerWidth / innerHeight;
-    rig.camera.updateProjectionMatrix();
-    world.shadows.resize();
+    effects.quality(prefs.quality);
+    rig.cockpit.quality(prefs.quality);
+    const aspect = width / height;
+    if (rig.camera.aspect !== aspect) {
+      rig.camera.aspect = aspect;
+      rig.camera.updateProjectionMatrix();
+      rig.cockpit.resize(aspect);
+      world.shadows.resize();
+    }
   }
-  window.addEventListener('resize', resize);
+  let resizeFrame = 0;
+  window.addEventListener('resize', () => {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      resize();
+    });
+  });
+  function prepare() {
+    graphicsPending++;
+    const pending = graphicsPreparation
+      .catch(() => {})
+      .then(async () => {
+        await prepareGraphics(renderer, world.scene, rig.camera);
+        rig.cockpit.prepareMirrors(renderer, world.scene, vehicle.state);
+      });
+    graphicsPreparation = pending.finally(() => {
+      graphicsPending--;
+    });
+    return graphicsPreparation;
+  }
   const loseFocus = () => {
+    focusRevision++;
     if (mode === 'driving' || mode === 'rest') {
       pausedReturn = mode;
       setMode('paused');
@@ -162,8 +236,9 @@ async function boot() {
   resize();
   ui.mode(mode);
   rig.update(vehicle.state, prefs.camera, 0);
-  world.update(0);
-  await prepareGraphics(renderer, world.scene, rig.camera);
+  rig.cockpit.update(vehicle.state, cruise, 0);
+  world.update(0, vehicle.state);
+  await prepare();
   ui.ready();
   function simulate(fixed: number) {
     const selection = chooseInput(
@@ -173,7 +248,13 @@ async function boot() {
     );
     cruise = selection.cruise;
     vehicle.update(selection.input, fixed);
+    const impact = vehicle.consumeImpact();
+    if (impact > 0) {
+      sound.impact(impact);
+      rig.impact(impact);
+    }
     scheduler.update(fixed, vehicle.state, false, eventVisuals.visible(rig.camera));
+    eventVisuals.sync(scheduler.active);
   }
   const frames: number[] = [];
   const frameTimings = () => {
@@ -195,6 +276,8 @@ async function boot() {
           offset: road.nearest(vehicle.state.position).offset,
           distance: vehicle.state.distance,
           roadLength: road.length,
+          graphicsPending,
+          interpolation,
           event: scheduler.active && {
             kind: scheduler.active.kind,
             age: scheduler.active.age,
@@ -204,10 +287,30 @@ async function boot() {
           fps: frames.length / (frames.reduce((a, b) => a + b, 0) / 1000),
           frameMs: frameTimings(),
           calls: renderer.info.render.calls,
+          staticBatches: world.staticBatches,
+          landscape: world.landscape,
           geometries: renderer.info.memory.geometries,
           textures: renderer.info.memory.textures,
           prefs: { ...prefs },
           input: input.read(),
+          physics: {
+            velocity: vehicle.state.velocity.toArray(),
+            slip: vehicle.state.slip,
+            pitch: vehicle.state.pitch,
+            roll: vehicle.state.roll,
+            impact: vehicle.state.impact,
+            obstacles: world.physics.obstacleCount,
+            activeObstacles: world.physics.activeCount,
+          },
+          lighting: {
+            headlights: 2,
+            streetlights: world.lighting.streetlights.map((l) => l.intensity),
+          },
+          cockpit: {
+            ...rig.cockpit.readings,
+            visible: rig.dashboard.visible,
+            mirrorSize: [rig.cockpit.mirrorTarget.width, rig.cockpit.mirrorTarget.height],
+          },
         }),
         force: (kind: EventKind) => {
           scheduler.force(kind, vehicle.state);
@@ -219,20 +322,15 @@ async function boot() {
               scheduler.active.anchorDistance - (scheduler.active.interactive ? 0 : 120),
               scheduler.active.interactive ? 14 : 2.5,
             );
-            vehicle.state.position.copy(r.point);
-            vehicle.state.roadDistance = r.distance;
-            vehicle.state.heading = Math.atan2(r.tangent.x, r.tangent.z);
-            vehicle.state.speed = 0;
+            vehicle.teleport(r.distance, scheduler.active.interactive ? 14 : 2.5);
+            effects.clear();
             cruise = false;
             rig.snap();
           }
         },
         teleport: (distance: number, offset = 2.5) => {
-          const r = road.sample(distance, offset);
-          vehicle.state.position.copy(r.point);
-          vehicle.state.roadDistance = r.distance;
-          vehicle.state.heading = Math.atan2(r.tangent.x, r.tangent.z);
-          vehicle.state.speed = 0;
+          vehicle.teleport(distance, offset);
+          effects.clear();
           rig.snap();
         },
         advance: (seconds: number) => {
@@ -242,6 +340,7 @@ async function boot() {
         action,
       },
     });
+  const shadowNear = createRoadSample();
   let last = performance.now(),
     uiTime = 0;
   renderer.setAnimationLoop((now) => {
@@ -250,19 +349,20 @@ async function boot() {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (mode !== 'paused') time += dt;
-    if (mode === 'driving') stepper.advance(dt, simulate);
-    const state = vehicle.state;
+    if (mode === 'driving') interpolation = stepper.advance(dt, simulate);
+    const state = vehicle.renderState(interpolation);
     car.position.copy(state.position);
     car.rotation.y = state.heading;
     contactShadow.position.copy(state.position);
-    contactShadow.position.y += 0.022;
+    contactShadow.position.y =
+      road.groundHeight(state.position, road.nearest(state.position, shadowNear)) + 0.022;
     contactShadow.rotation.set(-Math.PI / 2, 0, state.heading);
     car.visible = prefs.camera !== 'cockpit' || mode === 'rest';
-    for (const wheel of car.userData.wheels as T.Mesh[])
-      wheel.rotation.x = state.distance / CONFIG.vehicle.wheelRadius;
+    effects.update(car, state, mode === 'driving' ? dt : 0);
     const restView = mode === 'rest' ? eventVisuals.restView(time) : null;
     rig.update(state, prefs.camera, dt, restView);
-    world.update(mode === 'paused' ? 0 : dt);
+    if (rig.dashboard.visible) rig.cockpit.update(state, cruise, mode === 'paused' ? 0 : dt);
+    world.update(mode === 'paused' ? 0 : dt, state);
     sound.update(mode === 'driving' ? state.speed : 0, time);
     eventVisuals.sync(scheduler.active);
     eventVisuals.update(time);
@@ -278,6 +378,8 @@ async function boot() {
         notifiedEncounter = event;
       }
     }
+    if (mode === 'driving' && !document.hidden)
+      rig.cockpit.renderMirror(renderer, world.scene, state, dt);
     renderer.render(world.scene, rig.camera);
   });
 }

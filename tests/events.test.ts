@@ -81,4 +81,37 @@ describe('coastal encounters', () => {
     expect(s.active).toBeNull();
     expect(s.remaining).toBeGreaterThanOrEqual(60);
   });
+  it('clears a distant encounter after reversing even when its projection remains visible', () => {
+    const road = new Road(),
+      car = new Vehicle(road),
+      s = new EventScheduler(road, () => 0.5);
+    s.force('birds', car.state);
+    car.teleport(s.active!.anchorDistance - 700);
+    s.update(1 / 60, car.state, false, true);
+    expect(s.active).toBeNull();
+  });
+  it('places natural encounters 180–300 m ahead across the closed-road seam', () => {
+    const road = new Road(),
+      car = new Vehicle(road);
+    for (const distance of [0, 500, road.length - 100, road.length - 1]) {
+      car.teleport(distance);
+      const scheduler = new EventScheduler(road, () => 0);
+      scheduler.update(21, car.state, false, false);
+      expect(scheduler.active).not.toBeNull();
+      const ahead = road.ahead(distance, scheduler.active!.anchorDistance);
+      expect(ahead).toBeGreaterThanOrEqual(180);
+      expect(ahead).toBeLessThanOrEqual(300);
+    }
+  });
+  it('scales only the waiting clock and preserves real encounter duration', () => {
+    const road = new Road(),
+      car = new Vehicle(road),
+      s = new EventScheduler(road, () => 0, 12);
+    s.update(1, car.state, false, false);
+    expect(s.remaining).toBe(8);
+    s.update(1, car.state, false, false);
+    expect(s.active).not.toBeNull();
+    s.update(2, car.state, false, true);
+    expect(s.active!.age).toBe(2);
+  });
 });

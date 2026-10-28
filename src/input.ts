@@ -9,7 +9,10 @@ export class Input {
         if (!e.repeat) onAction('escape');
         return;
       }
-      if ((e.target as HTMLElement).matches('input,select,textarea,button')) return;
+      const target = e.target as HTMLElement;
+      if (target.matches('input,select,textarea')) return;
+      // Toolbar focus must allow driving, while Enter/Space keep native button activation.
+      if (target.matches('button') && (e.key === 'Enter' || e.key === ' ')) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key))
         e.preventDefault();
       const key = e.key.toLowerCase();

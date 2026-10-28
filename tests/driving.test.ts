@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Road } from '../src/road';
-import { Vehicle, FixedStepper, cruiseInput, chooseInput } from '../src/driving';
+import { Vehicle, FixedStepper, cruiseInput, chooseInput, wrapAngle } from '../src/driving';
+import { CONFIG } from '../src/config';
 
 describe('driving contracts', () => {
   it('a right steering command turns right relative to the forward camera', () => {
@@ -33,6 +34,32 @@ describe('driving contracts', () => {
     expect(a.position.distanceTo(b.position)).toBeLessThan(0.01);
     expect(a.speed).toBeCloseTo(b.speed, 6);
   });
+  it('renders movement between simulation steps at 144 Hz', () => {
+    const car = new Vehicle(new Road()),
+      clock = new FixedStepper();
+    car.setState({ speed: 8 });
+    const positions = [];
+    for (let i = 0; i < 12; i++) {
+      const alpha = clock.advance(1 / 144, (dt) =>
+        car.update({ throttle: 0, brake: 0, steer: 0 }, dt),
+      );
+      expect(alpha).toBeGreaterThanOrEqual(0);
+      expect(alpha).toBeLessThan(1);
+      positions.push(car.renderState(alpha).position.clone());
+    }
+    for (let i = 3; i < positions.length; i++)
+      expect(positions[i].distanceTo(positions[i - 1])).toBeGreaterThan(0.04);
+  });
+  it('interpolates the shortest heading arc and snaps teleports', () => {
+    const car = new Vehicle(new Road());
+    car.setState({ speed: 12, heading: -Math.PI + 0.0001 });
+    const previous = car.state.heading;
+    car.update({ throttle: 0, brake: 0, steer: 1 }, CONFIG.step);
+    expect(Math.abs(wrapAngle(car.renderState(0.5).heading - previous))).toBeLessThan(0.01);
+    car.teleport(700, 14);
+    expect(car.renderState(0).position.distanceTo(car.state.position)).toBe(0);
+    expect(car.renderState(0).heading).toBe(car.state.heading);
+  });
   it('manual input takes cruise control without changing vehicle state', () => {
     expect(
       chooseInput({ throttle: 0, brake: 0, steer: 0.3 }, true, { throttle: 1, brake: 0, steer: 0 }),
@@ -52,13 +79,17 @@ describe('driving contracts', () => {
     const road = new Road(),
       car = new Vehicle(road);
     let travel = 0,
-      maxOffset = 0;
+      maxOffset = 0,
+      elapsed = 0;
     for (let i = 0; i < 24000 && travel < road.length + 30; i++) {
       car.update(cruiseInput(car.state, road), 1 / 60);
       travel += car.state.speed / 60;
+      elapsed += 1 / 60;
       maxOffset = Math.max(maxOffset, Math.abs(road.nearest(car.state.position).offset));
     }
     expect(travel).toBeGreaterThan(road.length);
     expect(maxOffset).toBeLessThan(5.5);
+    expect(elapsed).toBeGreaterThan(240);
+    expect(elapsed).toBeLessThan(360);
   });
 });

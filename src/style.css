@@ -540,7 +540,7 @@ body[data-mode='paused'] .touch-controls {
     font-size: 52px;
   }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .touch-controls {
     display: flex;
     position: absolute;
@@ -814,5 +814,57 @@ body[data-mode='paused'] .touch-controls {
   }
   .rest-panel h2 {
     font-size: 30px;
+  }
+}
+
+/* Put controls around the windshield, leaving the physical instruments readable. */
+body[data-camera='cockpit'][data-mode='driving'] .speed-panel {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+body[data-camera='cockpit'] .toolbar {
+  top: 30px;
+  right: 34px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  padding: 5px;
+}
+body[data-camera='cockpit'] .toolbar button span,
+body[data-camera='cockpit'] .toolbar kbd,
+body[data-camera='cockpit'] .location,
+body[data-camera='cockpit'] .keyboard-help,
+body[data-camera='cockpit'] .signature {
+  display: none;
+}
+body[data-camera='cockpit'] .toolbar button {
+  padding: 10px 12px;
+}
+body[data-camera='cockpit'] .route-card {
+  top: 112px;
+  right: 34px;
+  bottom: auto;
+  width: 138px;
+  padding: 11px;
+}
+@media (max-height: 500px), (max-width: 700px) {
+  body[data-camera='cockpit'] .toolbar {
+    top: 14px;
+    right: 18px;
+  }
+  body[data-camera='cockpit'] .toolbar button {
+    padding: 7px 9px;
+    min-height: 36px;
+  }
+  body[data-camera='cockpit'] .route-card {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  body[data-camera='cockpit'] .toolbar {
+    top: 88px;
+    right: 22px;
   }
 }

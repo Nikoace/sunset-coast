@@ -87,6 +87,28 @@ export class Ambience {
       };
     }
   }
+  impact(strength: number) {
+    if (!this.listener || strength < 0.08) return;
+    const ctx = this.listener.context;
+    if (ctx.state !== 'running') return;
+    const oscillator = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      at = ctx.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(95, at);
+    oscillator.frequency.exponentialRampToValueAtTime(32, at + 0.15);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(this.engineVolume * Math.min(1, strength) * 0.32, at + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+    oscillator.connect(gain);
+    gain.connect(this.listener.getInput());
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+    oscillator.start(at);
+    oscillator.stop(at + 0.2);
+  }
   suspend() {
     if (this.listener) void this.listener.context.suspend();
   }

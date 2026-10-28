@@ -19,6 +19,7 @@ export function preferences(): Preferences {
   };
   try {
     const saved = JSON.parse(localStorage.getItem('sunset-coast.preferences') ?? '{}');
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaults;
     return {
       environment:
         typeof saved.environment === 'number'
@@ -55,9 +56,17 @@ const svg = (name: keyof typeof icons) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 export class UI {
   readonly map = document.createElement('canvas');
+  private readonly mapBackground = document.createElement('canvas');
   private mapContext: CanvasRenderingContext2D;
   private toastTimer?: ReturnType<typeof setTimeout>;
-  private path: Path2D;
+  private readonly hud: Record<string, HTMLElement>;
+  private readonly settingsPanel: HTMLElement;
+  private returnFocus: HTMLElement | null = null;
+  private readonly backgroundInert = new Map<HTMLElement, boolean>();
+  private lastCruise?: boolean;
+  private lastCamera?: CameraMode;
+  private lastMapX = NaN;
+  private lastMapY = NaN;
   constructor(
     readonly road: Road,
     prefs: Preferences,
@@ -84,7 +93,6 @@ export class UI {
     document.querySelectorAll<HTMLElement>('[data-action]').forEach((el) =>
       el.addEventListener('click', () => {
         action(el.dataset.action!);
-        el.blur();
       }),
     );
     document.querySelector('.brand')!.addEventListener('click', (e) => {
@@ -105,18 +113,58 @@ export class UI {
         );
       });
     }
+    this.hud = Object.fromEntries(
+      ['speed', 'gear', 'drive-label', 'distance', 'cruise-btn', 'camera-btn', 'region'].map(
+        (id) => [id, document.querySelector<HTMLElement>(`#${id}`)!],
+      ),
+    );
+    this.settingsPanel = document.querySelector<HTMLElement>('#settings-panel')!;
+    this.settingsPanel.setAttribute('role', 'dialog');
+    this.settingsPanel.setAttribute('aria-modal', 'true');
+    this.settingsPanel.setAttribute('aria-label', '声音与画面设置');
+    this.settingsPanel.tabIndex = -1;
+    this.settingsPanel.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const controls = this.settingsControls();
+      const first = controls[0],
+        last = controls.at(-1);
+      if (!first || !last) {
+        event.preventDefault();
+        this.settingsPanel.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        (!event.shiftKey && document.activeElement === last) ||
+        !this.settingsPanel.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     this.map.width = 280;
     this.map.height = 210;
+    this.mapBackground.width = this.map.width;
+    this.mapBackground.height = this.map.height;
     this.map.setAttribute('aria-label', '环岛路线和当前位置');
     this.mapContext = this.map.getContext('2d')!;
     document.querySelector('#route-map')!.append(this.map);
-    this.path = new Path2D();
+    const path = new Path2D();
     road.points.forEach((p, i) => {
       const [x, y] = this.mapPoint(p.x, p.z);
-      if (!i) this.path.moveTo(x, y);
-      else this.path.lineTo(x, y);
+      if (!i) path.moveTo(x, y);
+      else path.lineTo(x, y);
     });
-    this.path.closePath();
+    path.closePath();
+    const ctx = this.mapBackground.getContext('2d')!;
+    ctx.fillStyle = 'rgba(139,165,133,.11)';
+    ctx.fill(path);
+    ctx.strokeStyle = 'rgba(240,226,191,.24)';
+    ctx.lineWidth = 5;
+    ctx.stroke(path);
+    ctx.strokeStyle = '#d9cfab';
+    ctx.lineWidth = 1.3;
+    ctx.stroke(path);
   }
   ready() {
     const start = document.querySelector<HTMLButtonElement>('[data-action="start"]')!;
@@ -134,35 +182,41 @@ export class UI {
     document.querySelector<HTMLElement>('#rest-panel')!.hidden = mode !== 'rest';
   }
   update(state: VehicleState, cruise: boolean, camera: CameraMode) {
-    document.querySelector('#speed')!.textContent = Math.round(Math.abs(state.speed) * 3.6)
-      .toString()
-      .padStart(2, '0');
-    document.querySelector('#gear')!.textContent =
-      state.speed < -0.1 ? 'R' : state.speed > 0.1 ? 'D' : 'N';
-    document.querySelector('#drive-label')!.textContent = cruise ? '自在巡航中' : '随心驾驶';
-    document.querySelector('#distance')!.textContent = (state.distance / 1000).toFixed(2);
-    document.querySelector('#cruise-btn')!.classList.toggle('active', cruise);
-    document.querySelector('#cruise-btn')!.setAttribute('aria-pressed', String(cruise));
-    document
-      .querySelector('#camera-btn')!
-      .setAttribute('aria-pressed', String(camera === 'cockpit'));
-    document.querySelector('#region')!.textContent = {
-      coast: '海岸公路',
-      lighthouse: '灯塔海湾',
-      town: '晚风小镇',
-      forest: '松林小径',
-    }[this.road.region(state.roadDistance)];
+    if (camera !== this.lastCamera) {
+      document.body.dataset.camera = camera;
+      this.hud['camera-btn'].setAttribute('aria-pressed', String(camera === 'cockpit'));
+      this.lastCamera = camera;
+    }
+    this.text(
+      'speed',
+      Math.round(Math.abs(state.speed) * 3.6)
+        .toString()
+        .padStart(2, '0'),
+    );
+    this.text('gear', state.speed < -0.1 ? 'R' : state.speed > 0.1 ? 'D' : 'N');
+    this.text('drive-label', cruise ? '自在巡航中' : '随心驾驶');
+    this.text('distance', (state.distance / 1000).toFixed(2));
+    if (cruise !== this.lastCruise) {
+      this.hud['cruise-btn'].classList.toggle('active', cruise);
+      this.hud['cruise-btn'].setAttribute('aria-pressed', String(cruise));
+      this.lastCruise = cruise;
+    }
+    this.text(
+      'region',
+      {
+        coast: '海岸公路',
+        lighthouse: '灯塔海湾',
+        town: '晚风小镇',
+        forest: '松林小径',
+      }[this.road.region(state.roadDistance)],
+    );
+    const [x, y] = this.mapPoint(state.position.x, state.position.z);
+    if (Math.abs(x - this.lastMapX) < 0.1 && Math.abs(y - this.lastMapY) < 0.1) return;
+    this.lastMapX = x;
+    this.lastMapY = y;
     const ctx = this.mapContext;
     ctx.clearRect(0, 0, 280, 210);
-    ctx.fillStyle = 'rgba(139,165,133,.11)';
-    ctx.fill(this.path);
-    ctx.strokeStyle = 'rgba(240,226,191,.24)';
-    ctx.lineWidth = 5;
-    ctx.stroke(this.path);
-    ctx.strokeStyle = '#d9cfab';
-    ctx.lineWidth = 1.3;
-    ctx.stroke(this.path);
-    const [x, y] = this.mapPoint(state.position.x, state.position.z);
+    ctx.drawImage(this.mapBackground, 0, 0);
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(244,208,140,.2)';
@@ -173,7 +227,38 @@ export class UI {
     ctx.fill();
   }
   settings(show: boolean) {
-    document.querySelector<HTMLElement>('#settings-panel')!.hidden = !show;
+    if (show === !this.settingsPanel.hidden) return;
+    this.settingsPanel.hidden = !show;
+    if (show) {
+      this.returnFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const background = Array.from(document.querySelector<HTMLElement>('#app')!.children);
+      const world = document.querySelector<HTMLElement>('#world');
+      if (world) background.push(world);
+      for (const node of background) {
+        if (!(node instanceof HTMLElement) || node === this.settingsPanel) continue;
+        this.backgroundInert.set(node, node.inert);
+        node.inert = true;
+      }
+      (this.settingsControls()[0] ?? this.settingsPanel).focus();
+    } else {
+      for (const [node, inert] of this.backgroundInert) node.inert = inert;
+      this.backgroundInert.clear();
+      if (this.returnFocus?.isConnected) this.returnFocus.focus();
+      this.returnFocus = null;
+    }
+  }
+  private settingsControls() {
+    return Array.from(
+      this.settingsPanel.querySelectorAll<HTMLElement>(
+        'button, input, select, a[href], [tabindex]',
+      ),
+    ).filter(
+      (element) => !element.hidden && element.tabIndex >= 0 && !element.hasAttribute('disabled'),
+    );
+  }
+  private text(id: string, value: string) {
+    if (this.hud[id].textContent !== value) this.hud[id].textContent = value;
   }
   hint(text: string | null, interactive = false) {
     document.querySelector<HTMLElement>('#event-hint')!.hidden = !text;

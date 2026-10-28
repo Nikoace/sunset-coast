@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { EVENT_DEFINITIONS, type Encounter, type EventKind } from './events';
-import { Road } from './road';
+import { Road, createRoadSample } from './road';
 import { box, carModel, material } from './models';
 import { sign } from './world';
 import { GroundContacts, enableObjectShadows } from './shadows';
 import { CONFIG } from './config';
+import type { DrivingPhysics } from './physics';
+import type { Body } from 'cannon-es';
 
 function makeBird() {
   const bird = new T.Group();
@@ -87,10 +89,15 @@ export class EventVisuals {
   private pool = new Map<EventKind, T.Group>();
   private current: Encounter | null = null;
   private group?: T.Group;
+  private colliders: Body[] = [];
+  private readonly projected = new T.Vector3();
+  private readonly frame = createRoadSample();
+  private readonly rest = { position: new T.Vector3(), target: new T.Vector3() };
   constructor(
     private scene: T.Scene,
     private road: Road,
     private registerShadows: (root: T.Object3D) => void = () => {},
+    private physics?: DrivingPhysics,
   ) {}
   prepare() {
     for (const definition of EVENT_DEFINITIONS) this.model(definition);
@@ -142,6 +149,8 @@ export class EventVisuals {
   }
   sync(event: Encounter | null) {
     if (event === this.current) return;
+    for (const collider of this.colliders) this.physics?.remove(collider);
+    this.colliders = [];
     if (this.group) this.group.visible = false;
     this.current = event;
     this.group = undefined;
@@ -149,9 +158,25 @@ export class EventVisuals {
     this.group = this.model(event);
     this.group.visible = true;
     this.group.position.copy(event.position);
-    if (event.interactive) this.group.position.y = this.road.groundHeight(event.position);
+    if (event.interactive) this.group.position.y = this.road.surfaceAt(event.position).height;
     const sample = this.road.sample(event.anchorDistance);
     this.group.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
+    if (this.physics && event.interactive) {
+      const heading = this.group.rotation.y;
+      const add = (local: T.Vector3, size: T.Vector3) => {
+        const position = local
+          .applyAxisAngle(T.Object3D.DEFAULT_UP, heading)
+          .add(this.group!.position);
+        this.colliders.push(this.physics!.addBox(position, size, heading));
+      };
+      if (event.kind === 'coffee') {
+        add(new T.Vector3(4, 1.15, 0), new T.Vector3(2.65, 2.3, 6));
+        add(new T.Vector3(8, 0.6, 1), new T.Vector3(1.6, 1.2, 1.6));
+        for (const x of [0.04, 1.96]) add(new T.Vector3(x, 1.5, 0), new T.Vector3(0.15, 3, 0.15));
+      } else {
+        for (const x of [3.88, 6.12]) add(new T.Vector3(x, 1.5, 0), new T.Vector3(0.15, 3, 0.15));
+      }
+    }
   }
   update(time: number) {
     if (!this.group || !this.current) return;
@@ -164,9 +189,10 @@ export class EventVisuals {
           11 + Math.sin(i) * 2,
           age * 2 - 40 + Math.abs(i - 4) * 2,
         );
-        bird.children.slice(1).forEach((wing) => {
+        for (let j = 1; j < bird.children.length; j++) {
+          const wing = bird.children[j];
           wing.rotation.z = Math.sin(time * 4 + i) * 0.4 * wing.userData.side;
-        });
+        }
       });
     if (kind === 'dolphins')
       this.group.children.forEach((dolphin, i) => {
@@ -192,7 +218,7 @@ export class EventVisuals {
   }
   visible(camera: T.Camera) {
     if (!this.group) return false;
-    const point = this.group.position.clone();
+    const point = this.projected.copy(this.group.position);
     point.y += this.current?.kind === 'birds' ? 12 : 2;
     const distance = point.distanceTo(camera.position);
     point.project(camera);
@@ -206,29 +232,32 @@ export class EventVisuals {
   }
   restView(time: number) {
     if (!this.current) return null;
-    const road = this.road.sample(this.current.anchorDistance),
-      p = this.current.position;
+    const road = this.road.sample(this.current.anchorDistance, 0, this.frame),
+      p = this.current.position,
+      base = this.group!.position.y;
     if (this.current.kind === 'coffee') {
-      const table = p
-        .clone()
+      this.rest.target
+        .copy(p)
         .addScaledVector(road.right, 8)
         .addScaledVector(road.tangent, 1)
-        .setY(1.25);
-      return {
-        position: table
-          .clone()
-          .addScaledVector(road.right, -2.2)
-          .addScaledVector(road.tangent, 1.1 + Math.sin(time * 0.12) * 0.08)
-          .setY(2.05),
-        target: table.clone().addScaledVector(road.right, 0.3).setY(1.55),
-      };
+        .setY(base + 1.25);
+      this.rest.position
+        .copy(this.rest.target)
+        .addScaledVector(road.right, -2.2)
+        .addScaledVector(road.tangent, 1.1 + Math.sin(time * 0.12) * 0.08)
+        .setY(base + 2.05);
+      this.rest.target.addScaledVector(road.right, 0.3).setY(base + 1.55);
+      return this.rest;
     }
-    return {
-      position: p
-        .clone()
-        .addScaledVector(road.tangent, Math.sin(time * 0.08) * 2)
-        .setY(3.6),
-      target: p.clone().addScaledVector(road.right, 100).setY(2),
-    };
+    this.rest.position
+      .copy(p)
+      .addScaledVector(road.right, 8)
+      .addScaledVector(road.tangent, Math.sin(time * 0.08) * 2)
+      .setY(base + 2.4);
+    this.rest.target
+      .copy(p)
+      .addScaledVector(road.right, 100)
+      .setY(base + 2);
+    return this.rest;
   }
 }

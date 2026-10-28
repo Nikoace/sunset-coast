@@ -139,6 +139,7 @@ const waveShader = /* glsl */ `
 
 export class Ocean {
   readonly group = new T.Group();
+  readonly environment = duskEnvironment();
   private readonly time = { value: 0 };
   private readonly normals = rippleNormals();
   private readonly material = new T.MeshPhysicalMaterial({
@@ -146,7 +147,7 @@ export class Ocean {
     roughness: CONFIG.ocean.roughness,
     metalness: 0,
     ior: 1.333,
-    envMap: duskEnvironment(),
+    envMap: this.environment,
     envMapIntensity: CONFIG.ocean.reflectionIntensity,
     normalMap: this.normals,
     normalScale: new T.Vector2().setScalar(CONFIG.ocean.normalScale),
@@ -154,11 +155,7 @@ export class Ocean {
   });
   private readonly standard: T.Mesh;
   private readonly eco: T.Mesh;
-  constructor(
-    road: Road,
-    private camera: T.Camera,
-    registerShadows: (root: T.Object3D) => void,
-  ) {
+  constructor(road: Road, _camera: T.Camera, registerShadows: (root: T.Object3D) => void) {
     const rings = [
       -12, -8, -4, 0, 3, 6, 10, 16, 24, 36, 52, 72, 96, 128, 180, 260, 380, 560, 850, 1300, 2000,
       3300, 5200, 8000,
@@ -261,8 +258,6 @@ export class Ocean {
   update(dt: number) {
     this.time.value += dt;
     this.normals.offset.set(this.time.value * 0.012, this.time.value * 0.007);
-    const [x, , z] = CONFIG.ocean.sunPosition;
-    this.material.envMapRotation.y =
-      Math.atan2(z, x) - Math.atan2(z - this.camera.position.z, x - this.camera.position.x);
+    // The HDR sun is in world space. Three already reflects it for the current view.
   }
 }

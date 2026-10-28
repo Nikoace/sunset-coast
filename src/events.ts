@@ -62,29 +62,48 @@ export class EventScheduler {
   remaining: number;
   enabled = true;
   private history: EventKind[] = [];
+  private readonly candidates = new Map<
+    EventKind,
+    { definition: EventDefinition; anchors: number[]; available: number[] }
+  >();
   constructor(
     readonly road: Road,
     private random: () => number,
     readonly timeScale = 1,
   ) {
+    const count = Math.ceil(road.length / 5);
+    for (const definition of EVENT_DEFINITIONS) {
+      const anchors = definition.interactive
+        ? [...road.bays]
+        : Array.from({ length: count }, (_, i) => (i * road.length) / count);
+      this.candidates.set(definition.kind, {
+        definition,
+        anchors: anchors.filter((d) => definition.regions.includes(road.region(d))),
+        available: [],
+      });
+    }
     this.remaining = this.range(CONFIG.events.first);
   }
   private range(bounds: readonly number[]) {
     return bounds[0] + this.random() * (bounds[1] - bounds[0]);
   }
   private anchors(definition: EventDefinition, from: number, forced: boolean) {
-    const candidates = definition.interactive
-      ? this.road.bays
-      : Array.from({ length: 25 }, (_, i) =>
-          this.road.wrap(from + (forced ? 75 : 180) + i * (forced ? this.road.length / 25 : 5)),
-        );
-    return candidates
-      .filter(
-        (d) =>
-          definition.regions.includes(this.road.region(d)) &&
-          (forced || (this.road.ahead(from, d) >= 180 && this.road.ahead(from, d) <= 300)),
-      )
-      .sort((a, b) => this.road.ahead(from, a) - this.road.ahead(from, b));
+    const cached = this.candidates.get(definition.kind)!;
+    const result = cached.available;
+    result.length = 0;
+    let closest = Infinity,
+      anchor = 0;
+    for (const d of cached.anchors) {
+      const ahead = this.road.ahead(from, d);
+      if (forced) {
+        if (ahead >= (definition.interactive ? 0 : 75) && ahead < closest) {
+          closest = ahead;
+          anchor = d;
+        }
+      } else if (ahead >= CONFIG.events.ahead[0] && ahead <= CONFIG.events.ahead[1]) result.push(d);
+    }
+    if (forced && closest < Infinity) result.push(anchor);
+    return result;
   }
   private create(definition: EventDefinition, anchor: number) {
     const offset = definition.interactive ? 14 : definition.kind === 'birds' ? 10 : 95;
@@ -106,6 +125,7 @@ export class EventScheduler {
       this.active.age += dt;
       const passed = this.road.ahead(this.active.anchorDistance, state.roadDistance);
       if (
+        this.active.position.distanceToSquared(state.position) > 400 * 400 ||
         (passed > 85 && passed < this.road.length / 2 && !visible) ||
         (this.active.age > this.active.duration && !visible)
       )
