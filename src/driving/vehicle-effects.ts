@@ -106,6 +106,7 @@ export class VehicleEffects {
     }
     this.resetWheels = false;
     for (const wheel of car.userData.wheels as T.Mesh[]) wheel.rotation.x = this.phase;
+    for (const hub of car.userData.hubs as T.Mesh[]) hub.rotation.x = this.phase;
     (car.userData.taillamp as T.MeshStandardMaterial).emissiveIntensity = 0.6 + state.braking * 4;
     if (dt <= 0) return;
     const surface = this.road.surfaceAt(state.position, near, this.surface);

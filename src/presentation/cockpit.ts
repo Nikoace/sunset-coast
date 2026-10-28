@@ -161,6 +161,10 @@ export class Cockpit {
     this.instruments.position.set(-0.43, -0.35, -1.25);
     this.instruments.name = 'Instrument binnacle';
     this.instruments.add(meshBox(0.91, 0.41, 0.19, '#24382f', 0, 0, -0.07, true));
+    this.instruments.add(
+      meshBox(0.96, 0.045, 0.24, '#ab906b', 0, 0.205, -0.055, true),
+      meshBox(0.92, 0.025, 0.04, '#b5a689', 0, -0.2, 0.035),
+    );
     this.instrumentTexture = canvasTexture(1024, 480, (ctx) => {
       ctx.fillStyle = '#24382f';
       ctx.fillRect(0, 0, 1024, 480);
@@ -212,6 +216,12 @@ export class Cockpit {
       this.materials.get('#ab906b'),
     );
     this.steeringWheel.add(rim);
+    const innerRim = new T.Mesh(
+      new T.TorusGeometry(0.207, 0.004, 6, 48),
+      this.materials.get('#b5a689'),
+    );
+    innerRim.position.z = 0.006;
+    this.steeringWheel.add(innerRim);
     for (const angle of [Math.PI / 6, (Math.PI * 5) / 6, Math.PI * 1.5]) {
       const spoke = meshBox(
         0.185,
@@ -250,6 +260,10 @@ export class Cockpit {
     this.console.name = 'Centre console';
     this.console.position.set(0.37, -0.52, -1.235);
     this.console.add(meshBox(0.54, 0.34, 0.1, '#ad9169', 0, 0, -0.02, true));
+    this.console.add(
+      meshBox(0.49, 0.018, 0.025, '#b5a689', 0, 0.147, 0.036),
+      meshBox(0.49, 0.018, 0.025, '#b5a689', 0, -0.145, 0.036),
+    );
     const radio = (this.radioTexture = canvasTexture(512, 256, (ctx) => {
       ctx.fillStyle = '#263c33';
       ctx.fillRect(0, 0, 512, 256);
@@ -334,6 +348,8 @@ export class Cockpit {
         meshBox(0.1, 0.05, 0.94, '#b9aa86', 0, 0.105, 0),
         meshBox(0.14, 0.055, 0.36, '#ad9169', -side * 0.06, -0.08, 0, true),
         meshBox(0.13, 0.018, 0.1, '#b5a689', -side * 0.05, 0.025, -0.14),
+        meshBox(0.014, 0.2, 0.36, '#6f7862', -side * 0.042, -0.22, 0.17, true),
+        meshBox(0.018, 0.018, 0.19, '#b5a689', -side * 0.092, -0.045, 0.02),
       );
       add(door);
       const pillar = meshBox(0.075, 0.95, 0.09, '#b9aa86', side * 1.14, 0.055, -1.3, true);
@@ -350,6 +366,8 @@ export class Cockpit {
     this.mirror.position.set(0.35, 0.29, -1.08);
     this.mirror.add(
       meshBox(0.36, 0.13, 0.045, '#31443b', 0, 0, -0.01, true),
+      meshBox(0.37, 0.015, 0.025, '#b5a689', 0, 0.067, 0.002, true),
+      meshBox(0.37, 0.015, 0.025, '#b5a689', 0, -0.067, 0.002, true),
       meshBox(0.018, 0.19, 0.025, '#b5a689', 0, 0.135, -0.03),
     );
     this.mirrorMaterial = new T.MeshBasicMaterial({ map: this.mirrorTarget.texture });

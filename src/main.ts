@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Road, createRoadSample } from './world/road';
 import { Vehicle, FixedStepper, chooseInput, cruiseInput } from './driving/driving';
-import { carModel, carContactShadow } from './world/models';
+import { carModel, carContactShadow, setCarSkin } from './world/models';
 import { Input } from './driving/input';
 import { World } from './world/world';
 import { CameraRig } from './presentation/camera';
@@ -85,6 +85,7 @@ async function boot() {
   );
   function activate(scene: ReturnType<typeof buildScene>) {
     ({ road, world, vehicle, stops, effects, scheduler, eventVisuals } = scene);
+    setCarSkin(car, road.route.id);
     world.scene.add(car, contactShadow, rig.camera);
     world.activate();
     world.shadows.register(world.scene);
@@ -486,6 +487,7 @@ async function boot() {
         snapshot: () => ({
           mode,
           route: road.route.id,
+          carSkin: car.userData.skin as RouteId,
           hour: world.clock?.hour ?? road.route.initialHour,
           restingStop: stops.active?.id ?? null,
           position: vehicle.state.position.toArray(),

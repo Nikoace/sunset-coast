@@ -79,6 +79,24 @@ describe('vehicle and coastal lighting', () => {
     }
     expect((car.userData.taillamp as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(4);
   });
+  it('rolls each hub with its tire through forward and reverse driving', () => {
+    const road = new Road(),
+      car = carModel(),
+      vehicle = new Vehicle(road),
+      effects = new VehicleEffects(road, new Scene());
+    const mounts = car.userData.wheelMounts as Group[];
+    let previousPhase = 0;
+    for (const speed of [8, -4]) {
+      vehicle.state.speed = speed;
+      effects.update(car, vehicle.state, 0.25);
+      for (const mount of mounts) {
+        const [tire, hub] = mount.children;
+        expect(Math.sign(tire.rotation.x - previousPhase)).toBe(Math.sign(speed));
+        expect(hub.rotation.x).toBeCloseTo(tire.rotation.x);
+      }
+      previousPhase = mounts[0].children[0].rotation.x;
+    }
+  });
   it('bounds particle resources, freezes them when paused, and clears old trails on teleport', () => {
     const road = new Road(),
       car = carModel(),
