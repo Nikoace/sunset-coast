@@ -21,6 +21,7 @@ import {
 } from './coastal-props';
 import { terrainMaterial } from './surface-textures';
 import { LakeScenery } from './lake-scenery';
+import { CycleSky, DayNightClock, daylight } from './day-night';
 
 function strip(
   road: Road,
@@ -264,6 +265,8 @@ export class World {
   private readonly contacts = new GroundContacts();
   private sea?: Ocean;
   readonly lake?: LakeScenery;
+  readonly clock?: DayNightClock;
+  private sky?: CycleSky;
   constructor(
     readonly road: Road,
     camera: T.PerspectiveCamera,
@@ -272,10 +275,13 @@ export class World {
       const s = this.scene;
       s.background = new T.Color('#b9d2ce');
       s.fog = new T.Fog('#bdcfbe', 250, 1400);
-      s.add(new T.HemisphereLight('#e6f1de', '#5a7264', 2.3));
+      const hemisphere = new T.HemisphereLight('#e6f1de', '#5a7264', 2.3);
+      s.add(hemisphere);
       this.shadows = new SunShadows(camera, s);
       this.lighting = new CoastLighting(s);
       this.lake = new LakeScenery(road, this.physics, this.contacts, this.lighting);
+      this.clock = new DayNightClock(road.route.initialHour);
+      this.sky = new CycleSky(this.clock, s, this.shadows, hemisphere, this.lake.waterMaterial);
       s.environment = this.lake.environment;
       s.environmentIntensity = 0.4;
       s.add(this.lake.group, this.contacts.build());
@@ -572,14 +578,24 @@ export class World {
     this.shadows.register(s);
   }
   quality(quality: Quality) {
+    this.sky?.quality(quality);
     this.contacts.quality(quality);
     this.sea?.quality(quality);
     this.lighting.quality(quality);
   }
   update(dt: number, state?: VehicleState) {
+    this.sky?.update(dt);
+    if (this.clock) {
+      const night = 1 - daylight(this.clock.hour);
+      this.lighting.night = 0.15 + 0.85 * night;
+      for (const window of this.lake!.windows) window.emissiveIntensity = 0.08 + night * 1.8;
+    }
     this.sea?.update(dt);
     this.lake?.update(dt);
     this.shadows.update();
     if (state) this.lighting.update(state, dt);
+  }
+  prepareEnvironment(renderer: T.WebGLRenderer) {
+    this.sky?.renderEnvironment(renderer);
   }
 }

@@ -100,6 +100,11 @@ async function boot() {
     if (!(await sound.start(rig.camera))) ui.toast('声音暂不可用，你仍可以继续驾驶');
   }
   function action(name: string) {
+    if (name.startsWith('time-') && world.clock) {
+      world.clock.setHour(Number(name.slice(5)));
+      ui.updateTime(world.clock.hour);
+      return;
+    }
     if (name === 'route-coast' || name === 'route-lake') {
       sound.suspend();
       location.assign(routeUrl(location.href, name === 'route-lake' ? 'lake' : 'coast'));
@@ -224,6 +229,7 @@ async function boot() {
     const pending = graphicsPreparation
       .catch(() => {})
       .then(async () => {
+        world.prepareEnvironment(renderer);
         await prepareGraphics(renderer, world.scene, rig.camera);
         rig.cockpit.prepareMirrors(renderer, world.scene, vehicle.state);
       });
@@ -252,6 +258,7 @@ async function boot() {
   await prepare();
   ui.ready();
   function simulate(fixed: number) {
+    world.clock?.advance(fixed, true);
     const selection = chooseInput(
       input.read(),
       cruise,
@@ -281,6 +288,9 @@ async function boot() {
       coastDebug: {
         snapshot: () => ({
           mode,
+          route: road.route.id,
+          hour: world.clock?.hour ?? road.route.initialHour,
+          position: vehicle.state.position.toArray(),
           cruise,
           speed: vehicle.state.speed,
           heading: vehicle.state.heading,
@@ -360,6 +370,7 @@ async function boot() {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (mode !== 'paused') time += dt;
+    if (mode === 'rest' && !document.hidden) world.clock?.advance(dt, true);
     if (mode === 'driving') interpolation = stepper.advance(dt, simulate);
     const state = vehicle.renderState(interpolation);
     car.position.copy(state.position);
@@ -374,12 +385,14 @@ async function boot() {
     rig.update(state, prefs.camera, dt, restView);
     if (rig.dashboard.visible) rig.cockpit.update(state, cruise, mode === 'paused' ? 0 : dt);
     world.update(mode === 'paused' ? 0 : dt, state);
+    world.prepareEnvironment(renderer);
     sound.update(mode === 'driving' ? state.speed : 0, time);
     eventVisuals.sync(scheduler.active);
     eventVisuals.update(time);
     uiTime += dt;
     if (uiTime > 0.1) {
       ui.update(state, cruise, prefs.camera);
+      if (world.clock) ui.updateTime(world.clock.hour);
       uiTime = 0;
       const event = scheduler.active,
         near = event && event.position.distanceTo(state.position) < (event.interactive ? 110 : 150);

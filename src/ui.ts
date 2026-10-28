@@ -2,6 +2,7 @@ import type { CameraMode, Quality } from './config';
 import type { VehicleState } from './driving';
 import { Road } from './road';
 import { REGION_LABELS, ROUTES } from './routes';
+import { clockText } from './day-night';
 export type AppMode = 'start' | 'driving' | 'paused' | 'rest';
 export interface Preferences {
   environment: number;
@@ -101,13 +102,28 @@ export class UI {
       <div class="portrait-note">横过来，让海岸更宽一点 ↻</div><div id="toast" role="status" class="toast" hidden></div>
       <section id="pause-panel" class="modal-wrap" hidden><div class="modal"><span class="eyebrow">TAKE YOUR TIME</span><h2>在这里，停一会儿。</h2><p>海风还在，旅程随时继续。</p><button class="primary" data-action="resume">继续驾驶 <span>→</span></button><button class="text-button" data-action="settings">声音与画面</button><button class="text-button" data-action="choose-route">更换路线</button></div></section>
       <section id="rest-panel" class="rest-panel" hidden><span class="eyebrow">A MOMENT BY THE SEA</span><h2 id="rest-title">把时间交给海风。</h2><p>不用赶路。想出发的时候，再出发。</p><button class="primary" data-action="leave-rest">继续驾驶 <span>→</span></button></section>
-      <section id="settings-panel" class="modal-wrap" hidden><div class="modal settings"><button class="close" data-action="close-settings" aria-label="关闭设置">×</button><span class="eyebrow">MAKE YOURSELF AT HOME</span><h2>调到舒服就好。</h2><label>海风与环境声 <input id="environment" aria-label="海风与环境声音量" type="range" min="0" max="1" step="0.05" value="${prefs.environment}"/></label><label>车辆声音 <input id="engine" aria-label="车辆声音音量" type="range" min="0" max="1" step="0.05" value="${prefs.engine}"/></label><label>画面质量 <select id="quality"><option value="standard">标准 · 更细腻</option><option value="eco">省电 · 更轻盈</option></select></label><label>沿途偶遇 <input id="events" type="checkbox" ${prefs.events ? 'checked' : ''}/></label><p class="settings-footnote">偏好会保存在这台设备上。</p></div></section>
+      <section id="settings-panel" class="modal-wrap" hidden><div class="modal settings"><button class="close" data-action="close-settings" aria-label="关闭设置">×</button><span class="eyebrow">MAKE YOURSELF AT HOME</span><h2>调到舒服就好。</h2><label>海风与环境声 <input id="environment" aria-label="海风与环境声音量" type="range" min="0" max="1" step="0.05" value="${prefs.environment}"/></label><label>车辆声音 <input id="engine" aria-label="车辆声音音量" type="range" min="0" max="1" step="0.05" value="${prefs.engine}"/></label><label>画面质量 <select id="quality"><option value="standard">标准 · 更细腻</option><option value="eco">省电 · 更轻盈</option></select></label><label>沿途偶遇 <input id="events" type="checkbox" ${prefs.events ? 'checked' : ''}/></label>${
+        route.dynamicTime
+          ? `<div class="time-settings"><label>湖畔时间 <output id="lake-time">08:00</output><input id="lake-time-range" aria-label="湖畔时间" type="range" min="0" max="23.99" step="0.25" value="8"/></label><div class="time-presets">${[
+              [6, '清晨'],
+              [14, '午后'],
+              [18, '日落'],
+              [22, '夜晚'],
+            ]
+              .map(([h, label]) => `<button data-action="time-${h}">${label}</button>`)
+              .join('')}</div><p>30 分钟走过一昼夜，选定时刻后继续流逝。</p></div>`
+          : ''
+      }<p class="settings-footnote">偏好会保存在这台设备上。</p></div></section>
       <footer class="signature">放空一会儿。 <span>STAY A LITTLE LONGER</span></footer>`;
     document.querySelectorAll<HTMLElement>('[data-action]').forEach((el) =>
       el.addEventListener('click', () => {
         action(el.dataset.action!);
       }),
     );
+    if (route.dynamicTime)
+      document
+        .querySelector('#lake-time-range')!
+        .addEventListener('input', (e) => action(`time-${(e.target as HTMLInputElement).value}`));
     document.querySelector('.brand')!.addEventListener('click', (e) => {
       e.preventDefault();
       action('pause');
@@ -192,6 +208,14 @@ export class UI {
     start.disabled = false;
     start.removeAttribute('aria-busy');
     start.innerHTML = '开始驾驶 <span>↗</span>';
+  }
+  updateTime(hour: number) {
+    const label = document.querySelector('#lake-time');
+    if (label) label.textContent = clockText(hour);
+    const location = document.querySelector('.location small');
+    if (location) location.textContent = `${clockText(hour)} · 湖畔漫游`;
+    const slider = document.querySelector<HTMLInputElement>('#lake-time-range');
+    if (slider && document.activeElement !== slider) slider.value = String(hour);
   }
   private mapPoint(x: number, z: number) {
     return [
