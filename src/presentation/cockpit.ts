@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { clockText } from '../world/day-night';
+import { clockText, daylight } from '../world/day-night';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Quality } from '../config';
 import type { VehicleState } from '../driving/driving';
@@ -107,6 +107,7 @@ export class Cockpit {
   private readonly pillars: T.Mesh[] = [];
   private readonly roof: T.Mesh;
   private readonly dashboard: T.Mesh;
+  private readonly cabinLight: T.PointLight;
   private mirrorClock = 1;
   private mirrorInterval = 1 / 12;
   private readoutClock = 1;
@@ -157,6 +158,27 @@ export class Cockpit {
       meshBox(2.97, 0.042, 0.56, '#ab906b', 0, -0.382, -1.51, true),
       meshBox(2.92, 0.13, 0.05, '#b9aa86', 0, -0.56, -1.23),
     );
+    // Warm interior fill light: gives the flat single-colour panels real form shading.
+    // Kept dim and short-range so it only brushes the cabin, not the world outside.
+    this.cabinLight = new T.PointLight('#ffd6a0', 0.55, 2.4, 2);
+    this.cabinLight.position.set(-0.05, -0.02, -1.02);
+    this.cabinLight.castShadow = false;
+    add(this.cabinLight);
+    // A little potted plant on the dash — cheap lofi charm, a couple of primitives.
+    const trinket = new T.Group();
+    trinket.position.set(0.58, -0.375, -1.42);
+    const pot = new T.Mesh(
+      new T.CylinderGeometry(0.05, 0.04, 0.075, 14),
+      new T.MeshStandardMaterial({ color: '#b3735a', roughness: 0.9 }),
+    );
+    pot.position.y = 0.037;
+    const leaves = new T.Mesh(
+      new T.IcosahedronGeometry(0.072, 0),
+      new T.MeshStandardMaterial({ color: '#5f7d57', roughness: 0.85, flatShading: true }),
+    );
+    leaves.position.y = 0.125;
+    trinket.add(pot, leaves);
+    add(trinket);
     // The raised, separate binnacle leaves the road above it unobstructed.
     this.instruments.position.set(-0.43, -0.35, -1.25);
     this.instruments.name = 'Instrument binnacle';
@@ -181,6 +203,20 @@ export class Cockpit {
     );
     face.position.z = 0.031;
     this.instruments.add(face);
+    // Chrome bezels sitting just proud of the printed dial face for a bit of depth.
+    const bezelMaterial = new T.MeshStandardMaterial({
+      color: '#cabb90',
+      metalness: 0.8,
+      roughness: 0.35,
+    });
+    for (const [cx, r] of [
+      [290, 0.139],
+      [752, 0.117],
+    ] as const) {
+      const ring = new T.Mesh(new T.TorusGeometry(r, 0.006, 8, 48), bezelMaterial);
+      ring.position.set((cx / 1024 - 0.5) * 0.87, (0.5 - 212 / 480) * 0.408, 0.035);
+      this.instruments.add(ring);
+    }
     const needle = (group: T.Group, cx: number, radius: number) => {
       group.position.set((cx / 1024 - 0.5) * 0.87, (0.5 - 212 / 480) * 0.408, 0.037);
       const pointer = new T.Mesh(
@@ -351,6 +387,15 @@ export class Cockpit {
         meshBox(0.014, 0.2, 0.36, '#6f7862', -side * 0.042, -0.22, 0.17, true),
         meshBox(0.018, 0.018, 0.19, '#b5a689', -side * 0.092, -0.045, 0.02),
       );
+      // Two-tone upholstery insert + door speaker grille: fills the door card so it reads richer.
+      door.add(meshBox(0.02, 0.26, 0.5, '#c9bb98', -side * 0.045, -0.03, 0.02, true));
+      const speaker = new T.Mesh(
+        new T.CylinderGeometry(0.055, 0.055, 0.012, 20),
+        new T.MeshStandardMaterial({ color: '#2c3a32', roughness: 0.7 }),
+      );
+      speaker.rotation.z = Math.PI / 2;
+      speaker.position.set(-side * 0.05, -0.24, 0.18);
+      door.add(speaker);
       add(door);
       const pillar = meshBox(0.075, 0.95, 0.09, '#b9aa86', side * 1.14, 0.055, -1.3, true);
       pillar.rotation.z = -side * 0.18;
@@ -491,6 +536,8 @@ export class Cockpit {
     }
   }
   updateClock(hour: number) {
+    // Cabin fill brightens toward night for a cosy amber glow, dims around midday.
+    this.cabinLight.intensity = 0.4 + (1 - daylight(hour)) * 0.8;
     const text = clockText(hour);
     if (text === this.clockKey) return;
     this.clockKey = text;
