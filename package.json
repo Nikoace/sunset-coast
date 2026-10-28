@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --pool=threads --no-file-parallelism",
     "format": "prettier --write src tests index.html package.json tsconfig.json README.md docs"
   },
   "dependencies": {
