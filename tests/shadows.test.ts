@@ -13,6 +13,24 @@ import {
 import { SunShadows, enableObjectShadows, GroundContacts } from '../src/world/shadows';
 
 describe('scene shadow integration', () => {
+  it('preserves deformation and CSM uniforms through registration and reattachment', () => {
+    const scene = new Scene();
+    const shadows = new SunShadows(new PerspectiveCamera(), scene);
+    const material = new MeshStandardMaterial();
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader += '\n// water deformation';
+    };
+    const root = new Mesh(new BoxGeometry(), material);
+    const shader = { uniforms: {}, vertexShader: '' } as Parameters<
+      typeof material.onBeforeCompile
+    >[0];
+    shadows.register(root);
+    shadows.attach(new Scene());
+    shadows.register(root);
+    material.onBeforeCompile(shader, {} as Parameters<typeof material.onBeforeCompile>[1]);
+    expect(shader.uniforms).toHaveProperty('CSM_cascades');
+    expect(shader.vertexShader).toBe('\n// water deformation');
+  });
   it('registers existing and late-created lit materials without touching custom shaders', () => {
     const scene = new Scene(),
       shadows = new SunShadows(new PerspectiveCamera(57, 1.6, 0.1, 10000), scene);

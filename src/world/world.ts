@@ -283,18 +283,11 @@ export class World {
       this.lake = new LakeScenery(road, this.physics, this.contacts, this.lighting);
       this.clock = new DayNightClock(road.route.initialHour);
       this.sky = new CycleSky(this.clock, s, this.shadows, hemisphere, this.lake.waterMaterial);
-      s.environment = this.lake.environment;
       s.environmentIntensity = 0.4;
       s.add(this.lake.group, this.contacts.build());
       this.landscape = { planting: this.lake.planting, beachAreas: 0, boardwalks: 1, houses: 1 };
       this.staticBatches = batchStaticMeshes(this.lake.group);
-      const waterHook = this.lake.waterMaterial.onBeforeCompile;
       this.shadows.register(s);
-      const csmHook = this.lake.waterMaterial.onBeforeCompile;
-      this.lake.waterMaterial.onBeforeCompile = (shader, renderer) => {
-        csmHook.call(this.lake!.waterMaterial, shader, renderer);
-        waterHook.call(this.lake!.waterMaterial, shader, renderer);
-      };
       return;
     }
     const surface = CONFIG.surface;
@@ -601,6 +594,7 @@ export class World {
       for (const light of this.shadows.csm.lights) {
         light.color.set('#ffe1ad');
         light.intensity = 2.3;
+        light.shadow.normalBias = 0.015;
       }
     }
   }

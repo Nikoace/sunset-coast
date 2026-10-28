@@ -73,6 +73,7 @@ npm run format
 
 - [工程目录、模块与扩展说明](docs/architecture.md)
 - [验证记录与范围](docs/verification.md)
+- [湖畔审查修复与故障恢复验收](docs/review-fixes-2026-10-28.md)
 
 开发模式打开 `/?debug=1&seed=example`，可以在浏览器控制台使用 `coastDebug`；调试时省略种子默认使用固定 `coast-debug`，追加 `&events=fast` 缩短事件等待。生产构建不暴露调试入口。
 

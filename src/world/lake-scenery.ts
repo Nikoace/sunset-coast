@@ -3,10 +3,11 @@ import seedrandom from 'seedrandom';
 import { Road } from './road';
 import { box, material } from './models';
 import { vegetationInstances, type Planting } from './coastal-vegetation';
-import { rippleNormals, duskEnvironment } from './ocean';
+import { rippleNormals } from './ocean';
 import { DrivingPhysics } from '../driving/physics';
 import { GroundContacts, enableObjectShadows } from './shadows';
 import { CoastLighting } from './lighting';
+import { CONFIG } from '../config';
 
 function ribbon(road: Road, left: number, right: number, lift: number, color: string) {
   const vertices: number[] = [],
@@ -14,7 +15,7 @@ function ribbon(road: Road, left: number, right: number, lift: number, color: st
   for (let i = 0; i <= 900; i++)
     for (const offset of [left, right]) {
       const p = road.sample((i * road.length) / 900, offset).point;
-      vertices.push(p.x, road.lakeTerrain!.sample(p.x, p.z).height + lift, p.z);
+      vertices.push(p.x, p.y + lift, p.z);
     }
   for (let i = 0; i < 900; i++) {
     const a = i * 2;
@@ -29,16 +30,19 @@ function ribbon(road: Road, left: number, right: number, lift: number, color: st
   return mesh;
 }
 export function lakePaving(road: Road) {
-  return [ribbon(road, -6.3, 6.3, 0.01, '#a8a68b'), ribbon(road, -5.5, 5.5, 0.04, '#697775')];
+  // sample() includes the road lift. Account for the lower shoulder explicitly,
+  // avoiding nearest-point rounding at the exact edge between the two bands.
+  return [
+    ribbon(road, -6.3, 6.3, CONFIG.surface.shoulder - CONFIG.surface.road + 0.002, '#a8a68b'),
+    ribbon(road, -5.5, 5.5, 0.002, '#697775'),
+  ];
 }
 export class LakeScenery {
   readonly group = new T.Group();
-  readonly environment = duskEnvironment();
   readonly waterMaterial = new T.MeshPhysicalMaterial({
     color: '#427e79',
     roughness: 0.24,
     ior: 1.333,
-    envMap: this.environment,
     envMapIntensity: 0.9,
     normalMap: rippleNormals(),
     normalScale: new T.Vector2(0.16, 0.16),
@@ -81,7 +85,7 @@ export class LakeScenery {
     this.group.add(outside);
     this.group.add(...lakePaving(road));
     for (const side of [-1, 1])
-      this.group.add(ribbon(road, side * 5.02 - 0.06, side * 5.02 + 0.06, 0.057, '#e1dbbc'));
+      this.group.add(ribbon(road, side * 5.02 - 0.06, side * 5.02 + 0.06, 0.008, '#e1dbbc'));
     const markingGeo = new T.BoxGeometry(0.12, 0.008, 4),
       markingMat = material('#eee0a9'),
       mark = new T.InstancedMesh(markingGeo, markingMat, Math.floor(road.length / 12));
@@ -97,27 +101,25 @@ export class LakeScenery {
     }
     mark.receiveShadow = true;
     this.group.add(mark);
-    const lake = new T.Shape();
-    for (let i = 0; i < 180; i++) {
-      const p = road.sample((i * road.length) / 180, -30).point;
-      if (i === 0) lake.moveTo(p.x, -p.z);
-      else lake.lineTo(p.x, -p.z);
-    }
-    lake.closePath();
-    this.water = new T.Mesh(new T.ShapeGeometry(lake), this.waterMaterial);
-    this.water.rotation.x = -Math.PI / 2;
+    this.water = new T.Mesh(road.lakeTerrain!.waterGeometry(), this.waterMaterial);
     this.water.name = 'Inland lake';
     this.group.add(this.water);
     this.waterMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.lakeTime = this.waveTime;
       shader.vertexShader =
-        'uniform float lakeTime;\n' +
+        'uniform float lakeTime; attribute float waterDepth; varying float vWaterDepth;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\ntransformed.z += sin(position.x*.19+lakeTime*.6)*sin(position.y*.21-lakeTime*.4)*.025;',
+          '#include <begin_vertex>\nvWaterDepth=waterDepth; transformed.y += sin(position.x*.19+lakeTime*.6)*sin(position.z*.21-lakeTime*.4)*.025*smoothstep(0.,.12,waterDepth);',
+        );
+      shader.fragmentShader =
+        'varying float vWaterDepth;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.3,1.25,1.08),vec3(.65,.85,.9),smoothstep(0.,.15,vWaterDepth));',
         );
     };
-    this.waterMaterial.customProgramCacheKey = () => 'inland-lake-v1';
+    this.waterMaterial.customProgramCacheKey = () => 'inland-lake-v2';
     const random = seedrandom('lake-landscape-v1'),
       plants: Planting[] = [];
     for (let i = 0; i < 1700; i++) {
@@ -155,11 +157,11 @@ export class LakeScenery {
       for (let j = 0; j < 9; j++) {
         const mid = (low + high) / 2,
           p = road.sample(d, mid).point;
-        if (road.groundHeight(p) > 0.08) high = mid;
+        if (road.lakeTerrain!.sample(p.x, p.z).height > 0) high = mid;
         else low = mid;
       }
       const p = road.sample(d, (low + high) / 2 + random() * 2).point;
-      p.y = road.groundHeight(p) + 0.8;
+      p.y = road.lakeTerrain!.sample(p.x, p.z).height + 0.8;
       dummy.position.copy(p);
       dummy.rotation.set(0, random() * 6.28, (random() - 0.5) * 0.12);
       dummy.scale.setScalar(0.7 + random() * 0.5);
@@ -196,10 +198,17 @@ export class LakeScenery {
       context.fillText(stop.title, 256, 54);
       context.font = '16px sans-serif';
       context.fillText('停一会儿 · TAKE YOUR TIME', 256, 94);
-      const sign = new T.Mesh(
-        new T.BoxGeometry(4.8, 1.2, 0.12),
-        new T.MeshStandardMaterial({ map: new T.CanvasTexture(canvas), roughness: 1 }),
-      );
+      const label = new T.CanvasTexture(canvas);
+      label.colorSpace = T.SRGBColorSpace;
+      const signMaterial = new T.MeshStandardMaterial({ map: label, roughness: 1 });
+      const sign = new T.Mesh(new T.BoxGeometry(4.8, 1.2, 0.12), [
+        material('#52685b'),
+        material('#52685b'),
+        material('#52685b'),
+        material('#52685b'),
+        signMaterial,
+        material('#52685b'),
+      ]);
       sign.position.copy(road.sample(d + 10, -21).point);
       sign.position.y = road.groundHeight(sign.position) + 2.4;
       sign.rotation.y = bay.rotation.y + Math.PI / 2;

@@ -19,7 +19,7 @@ export class DayNightClock {
   }
 }
 export function daylight(hour: number) {
-  return T.MathUtils.smoothstep(Math.sin(((hour - 6) / 24) * Math.PI * 2), -0.3, 0.2);
+  return T.MathUtils.smoothstep(Math.sin(((hour - 6) / 24) * Math.PI * 2), -0.4, 0.4);
 }
 export function clockText(hour: number) {
   const minutes = Math.floor(hour * 60) % 1440;
@@ -56,6 +56,7 @@ export class CycleSky {
   private elapsed = 10;
   private interval = 1;
   private revision = -1;
+  private lastEnvironmentTime = -Infinity;
   private readonly color = new T.Color();
   private readonly ray = new T.Vector3();
   private readonly dayHorizon = new T.Color('#cbd9bb');
@@ -108,9 +109,9 @@ export class CycleSky {
     this.uniforms.night.value = 1 - light;
     this.direction.set(Math.cos(angle) * 0.8, altitude, Math.cos(angle) * 0.6).normalize();
     this.sun.position.copy(this.direction).multiplyScalar(4000);
-    this.sun.visible = altitude > -0.04;
+    this.sun.visible = altitude > 0;
     this.moon.position.copy(this.direction).multiplyScalar(-4000);
-    this.moon.visible = altitude < 0.04;
+    this.moon.visible = altitude < 0;
     const moon = altitude < 0;
     this.shadows.csm.lightDirection.copy(this.direction).multiplyScalar(moon ? 1 : -1);
     this.shadows.csm.lightDirection.y = -Math.max(
@@ -121,7 +122,9 @@ export class CycleSky {
     this.color.set(moon ? '#c2dce9' : '#ffe4b8');
     for (const lamp of this.shadows.csm.lights) {
       lamp.color.copy(this.color);
-      lamp.intensity = moon ? 0.32 : 2.3 * light;
+      const elevation = T.MathUtils.smoothstep(Math.abs(altitude), 0, 0.25);
+      lamp.intensity = (moon ? 0.32 * (1 - light) : 2.3 * light) * elevation;
+      lamp.shadow.normalBias = 0.015 * elevation;
     }
     this.hemisphere.intensity = 0.95 + light * 1.5;
     this.hemisphere.color.set('#c2d7df').lerp(this.dayAmbient, light);
@@ -129,10 +132,13 @@ export class CycleSky {
     this.scene.background = this.horizon;
     this.scene.environmentIntensity = 0.32 + light * 0.2;
   }
-  renderEnvironment(renderer: T.WebGLRenderer) {
+  renderEnvironment(renderer: T.WebGLRenderer, now = performance.now()) {
+    // Manual time changes coalesce here; dragging cannot rebuild PMREM every frame.
+    if (this.target && now - this.lastEnvironmentTime < 100) return;
     if (this.elapsed < this.interval && this.revision === this.clock.revision && this.target)
       return;
     this.elapsed = 0;
+    this.lastEnvironmentTime = now;
     this.revision = this.clock.revision;
     const data = this.source.image.data as Uint16Array,
       moon = this.direction.y < 0,

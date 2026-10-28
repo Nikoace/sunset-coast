@@ -21,7 +21,9 @@ export class LakeTerrain {
       for (let x = 0; x < this.columns; x++) {
         const p = project(this.minX + x * this.step, this.minZ + z * this.step);
         const land = lakeElevation(p.fraction);
-        const shore = MathUtils.smoothstep(p.offset, -68 - (land - 1.5) * 4.1, -32);
+        // Keep the high bank within 64 m so the lookout still opens onto water.
+        const width = Math.min(64, 36 + (land - 1.5) * 4.1);
+        const shore = MathUtils.smoothstep(p.offset, -32 - width, -32);
         const distant = MathUtils.smoothstep(p.offset, 130, 300);
         this.heights[z * this.columns + x] = MathUtils.lerp(
           -0.15,
@@ -54,6 +56,52 @@ export class LakeTerrain {
     }
     this.normal.set(-dx / this.step, 1, -dz / this.step).normalize();
     return this.result;
+  }
+  /** Clip each height-field triangle at water level, preserving its exact shoreline. */
+  waterGeometry(level = 0) {
+    const positions: number[] = [],
+      depths: number[] = [];
+    type Vertex = { x: number; z: number; depth: number };
+    const vertex = (x: number, z: number): Vertex => ({
+      x: this.minX + x * this.step,
+      z: this.minZ + z * this.step,
+      depth: level - this.heights[z * this.columns + x],
+    });
+    const clip = (triangle: Vertex[]) => {
+      const polygon: Vertex[] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = triangle[i],
+          b = triangle[(i + 1) % 3];
+        if (a.depth >= 0) polygon.push(a);
+        if (a.depth >= 0 !== b.depth >= 0) {
+          const t = a.depth / (a.depth - b.depth);
+          polygon.push({
+            x: MathUtils.lerp(a.x, b.x, t),
+            z: MathUtils.lerp(a.z, b.z, t),
+            depth: 0,
+          });
+        }
+      }
+      for (let i = 1; i + 1 < polygon.length; i++)
+        for (const p of [polygon[0], polygon[i], polygon[i + 1]]) {
+          positions.push(p.x, level, p.z);
+          depths.push(p.depth);
+        }
+    };
+    for (let z = 0; z < this.rows - 1; z++)
+      for (let x = 0; x < this.columns - 1; x++) {
+        const a = vertex(x, z),
+          b = vertex(x + 1, z),
+          c = vertex(x, z + 1),
+          d = vertex(x + 1, z + 1);
+        clip([a, c, b]);
+        clip([b, c, d]);
+      }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('waterDepth', new Float32BufferAttribute(depths, 1));
+    geometry.computeVertexNormals();
+    return geometry;
   }
   geometry() {
     const positions = new Float32Array(this.heights.length * 3),

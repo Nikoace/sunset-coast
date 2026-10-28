@@ -347,15 +347,7 @@ export function coastalPlanting(road: Road, seed = 'coastal-botany-v2') {
 export function vegetationInstances(plan: Planting[], cellSize = 220) {
   const root = new T.Group();
   root.name = 'Coastal planting';
-  const kinds: VegetationKind[] = [
-    'coconut',
-    'almond',
-    'pine',
-    'fir',
-    'pandanus',
-    'grass',
-    'shrub',
-  ];
+  const kinds = new Set(plan.map((plant) => plant.kind));
   const dummy = new T.Object3D();
   for (const kind of kinds) {
     const model = vegetationModel(kind);
