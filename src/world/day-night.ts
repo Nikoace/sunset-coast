@@ -59,11 +59,12 @@ export class CycleSky {
   private lastEnvironmentTime = -Infinity;
   private readonly color = new T.Color();
   private readonly ray = new T.Vector3();
-  private readonly dayHorizon = new T.Color('#cbd9bb');
-  private readonly duskHorizon = new T.Color('#e6ae85');
-  private readonly nightHorizon = new T.Color('#536e80');
-  private readonly dayZenith = new T.Color('#719eae');
-  private readonly nightZenith = new T.Color('#1c354b');
+  private readonly dayHorizon = new T.Color('#c9d3c3');
+  private readonly duskHorizon = new T.Color('#f2a76b');
+  private readonly nightHorizon = new T.Color('#33475b');
+  private readonly dayZenith = new T.Color('#8fb6c4');
+  private readonly duskZenith = new T.Color('#c48f7a');
+  private readonly nightZenith = new T.Color('#1a2b3f');
   private readonly dayAmbient = new T.Color('#e8f0d9');
   constructor(
     readonly clock: DayNightClock,
@@ -83,7 +84,7 @@ export class CycleSky {
         vertexShader:
           'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: `varying vec3 v;uniform vec3 low;uniform vec3 high;uniform float night;
-        void main(){vec3 d=normalize(v);float h=max(0.,d.y);vec3 color=mix(low,high,smoothstep(0.,.9,h));
+        void main(){vec3 d=normalize(v);float h=max(0.,d.y);vec3 color=mix(low,high,smoothstep(-.1,1.,h));
         vec2 cell=floor(d.xz*850.);float star=step(.9988,fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453));
         color+=vec3(.55,.62,.65)*star*night*smoothstep(.1,.5,h);gl_FragColor=vec4(color,1.);}`,
       }),
@@ -104,8 +105,8 @@ export class CycleSky {
     this.horizon
       .copy(this.nightHorizon)
       .lerp(this.dayHorizon, light)
-      .lerp(this.duskHorizon, dusk * 0.7);
-    this.zenith.copy(this.nightZenith).lerp(this.dayZenith, light);
+      .lerp(this.duskHorizon, dusk * 0.85);
+    this.zenith.copy(this.nightZenith).lerp(this.dayZenith, light).lerp(this.duskZenith, dusk * 0.6);
     this.uniforms.night.value = 1 - light;
     this.direction.set(Math.cos(angle) * 0.8, altitude, Math.cos(angle) * 0.6).normalize();
     this.sun.position.copy(this.direction).multiplyScalar(4000);
@@ -123,14 +124,14 @@ export class CycleSky {
     for (const lamp of this.shadows.csm.lights) {
       lamp.color.copy(this.color);
       const elevation = T.MathUtils.smoothstep(Math.abs(altitude), 0, 0.25);
-      lamp.intensity = (moon ? 0.32 * (1 - light) : 2.3 * light) * elevation;
+      lamp.intensity = (moon ? 0.32 * (1 - light) : 1.85 * light) * elevation;
       lamp.shadow.normalBias = 0.015 * elevation;
     }
-    this.hemisphere.intensity = 0.95 + light * 1.5;
+    this.hemisphere.intensity = 1.2 + light * 1.25;
     this.hemisphere.color.set('#c2d7df').lerp(this.dayAmbient, light);
     this.scene.fog!.color.copy(this.horizon);
     this.scene.background = this.horizon;
-    this.scene.environmentIntensity = 0.32 + light * 0.2;
+    this.scene.environmentIntensity = 0.36 + light * 0.18;
   }
   renderEnvironment(renderer: T.WebGLRenderer, now = performance.now()) {
     // Manual time changes coalesce here; dragging cannot rebuild PMREM every frame.

@@ -7,6 +7,7 @@ import { rippleNormals } from './ocean';
 import { DrivingPhysics } from '../driving/physics';
 import { GroundContacts, enableObjectShadows } from './shadows';
 import { CoastLighting } from './lighting';
+import { detailNormal } from './surface-textures';
 import { CONFIG } from '../config';
 
 function ribbon(road: Road, left: number, right: number, lift: number, color: string) {
@@ -41,11 +42,11 @@ export class LakeScenery {
   readonly group = new T.Group();
   readonly waterMaterial = new T.MeshPhysicalMaterial({
     color: '#427e79',
-    roughness: 0.24,
+    roughness: 0.32,
     ior: 1.333,
-    envMapIntensity: 0.9,
+    envMapIntensity: 0.72,
     normalMap: rippleNormals(),
-    normalScale: new T.Vector2(0.16, 0.16),
+    normalScale: new T.Vector2(0.22, 0.22),
   });
   readonly windows: T.MeshStandardMaterial[] = [];
   readonly planting: Record<string, number> = {};
@@ -60,7 +61,12 @@ export class LakeScenery {
     this.group.name = 'Lakeside landscape';
     const ground = new T.Mesh(
       road.lakeTerrain!.geometry(),
-      new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 1,
+        normalMap: detailNormal('grass'),
+        normalScale: new T.Vector2(0.3, 0.3),
+      }),
     );
     ground.name = 'Lake shared height field';
     ground.receiveShadow = true;

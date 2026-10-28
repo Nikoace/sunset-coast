@@ -106,6 +106,7 @@ export class LakeTerrain {
   geometry() {
     const positions = new Float32Array(this.heights.length * 3),
       colors = new Float32Array(positions.length),
+      uvs = new Float32Array((positions.length / 3) * 2),
       indices: number[] = [];
     for (let z = 0; z < this.rows; z++)
       for (let x = 0; x < this.columns; x++) {
@@ -115,6 +116,9 @@ export class LakeTerrain {
         positions[j] = this.minX + x * this.step;
         positions[j + 1] = h;
         positions[j + 2] = this.minZ + z * this.step;
+        // Tiled detail UVs (≈6 m per repeat) so the terrain can carry a normal map.
+        uvs[(i * 2)] = positions[j] / 6;
+        uvs[(i * 2) + 1] = positions[j + 2] / 6;
         const tint = 0.95 + Math.sin(x * 1.3 + z * 2.7) * 0.035;
         colors[j] = (0.3 + (h < 0.3 ? 0.12 : 0)) * tint;
         colors[j + 1] = 0.42 * tint;
@@ -125,6 +129,7 @@ export class LakeTerrain {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(positions, 3));
     g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    g.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
     g.setIndex(indices);
     g.computeVertexNormals();
     return g;

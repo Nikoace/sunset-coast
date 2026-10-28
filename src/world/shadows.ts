@@ -22,7 +22,7 @@ export class SunShadows {
       shadowMapSize: settings.mapSize,
       shadowBias: -0.00003,
       lightDirection: new T.Vector3(...settings.direction).normalize().negate(),
-      lightIntensity: 2.3,
+      lightIntensity: 1.85,
       lightNear: 0.5,
       lightFar: 700,
       lightMargin: 180,

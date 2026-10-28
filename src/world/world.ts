@@ -275,7 +275,7 @@ export class World {
     if (road.route.id === 'lake') {
       const s = this.scene;
       s.background = new T.Color('#b9d2ce');
-      s.fog = new T.Fog('#bdcfbe', 250, 1400);
+      s.fog = new T.Fog('#cfc3ae', 200, 1150);
       const hemisphere = new T.HemisphereLight('#e6f1de', '#5a7264', 2.3);
       s.add(hemisphere);
       this.shadows = sharedShadows ?? new SunShadows(camera, s);
@@ -294,9 +294,9 @@ export class World {
     const s = this.scene,
       rand = seedrandom('sunset-coast-landscape-v1');
     this.lighting = new CoastLighting(s);
-    s.background = new T.Color('#d3b5a8');
-    s.fog = new T.Fog('#cdb8a8', 220, 1050);
-    s.add(new T.HemisphereLight('#fff0ce', '#657e7a', 2.5));
+    s.background = new T.Color('#e7c4a4');
+    s.fog = new T.Fog('#e6c3a2', 200, 980);
+    s.add(new T.HemisphereLight('#ffe9c4', '#7c8a74', 2.3));
     this.shadows = sharedShadows ?? new SunShadows(camera, s);
     const sky = new T.Mesh(
       new T.SphereGeometry(5000, 24, 16),
@@ -592,8 +592,8 @@ export class World {
         .normalize()
         .negate();
       for (const light of this.shadows.csm.lights) {
-        light.color.set('#ffe1ad');
-        light.intensity = 2.3;
+        light.color.set('#ffdca6');
+        light.intensity = 1.85;
         light.shadow.normalBias = 0.015;
       }
     }

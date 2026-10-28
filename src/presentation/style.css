@@ -1,5 +1,6 @@
 :root {
-  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-family: 'Nunito Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-rounded,
+    system-ui, sans-serif;
   color: #f4ecda;
   font-synthesis: none;
   font-weight: 400;
@@ -8,7 +9,7 @@
   --cream: #f4ecda;
   --muted: #b6c3b4;
   --dark: #23423e;
-  --gold: #e7c78d;
+  --gold: #e4cda3;
 }
 * {
   box-sizing: border-box;
@@ -944,4 +945,18 @@ body[data-camera='cockpit'] .route-card {
   grid-column: 1/-1;
   width: 100%;
   min-width: 0;
+}
+
+/* --- lofi softness: rounder, softer controls --- */
+.primary,
+.route-picker button,
+.toolbar button {
+  border-radius: 10px;
+}
+.route-card,
+.modal {
+  border-radius: 14px;
+}
+.toast {
+  border-radius: 10px;
 }

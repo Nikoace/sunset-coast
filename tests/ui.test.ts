@@ -150,7 +150,7 @@ describe('preferences and HUD', () => {
       expect(preferences()).toEqual({
         environment: 0.45,
         engine: 0.25,
-        quality: 'standard',
+        quality: 'eco',
         camera: 'chase',
         events: true,
       });

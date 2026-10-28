@@ -3,6 +3,7 @@ import type { VehicleState } from '../driving/driving';
 import { Road } from '../world/road';
 import { REGION_LABELS, ROUTES } from '../world/routes';
 import { clockText } from '../world/day-night';
+import { Gauge, Camera, RotateCcw, Settings, Pause } from 'lucide';
 export type AppMode = 'start' | 'driving' | 'paused' | 'rest';
 export interface Preferences {
   environment: number;
@@ -15,7 +16,7 @@ export function preferences(): Preferences {
   const defaults: Preferences = {
     environment: 0.45,
     engine: 0.25,
-    quality: matchMedia('(pointer:coarse)').matches ? 'eco' : 'standard',
+    quality: 'eco',
     camera: 'chase',
     events: true,
   };
@@ -45,14 +46,22 @@ export function savePreferences(p: Preferences) {
     /* Session preferences still work when storage is unavailable. */
   }
 }
+/** Render a Lucide icon node (array of [tag, attrs]) to inline SVG child markup. */
+const iconMarkup = (node: typeof Gauge) =>
+  node
+    .map(
+      ([tag, attrs]) =>
+        `<${tag} ${Object.entries(attrs)
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(' ')}/>`,
+    )
+    .join('');
 const icons = {
-  cruise: '<path d="M4 16a8 8 0 1 1 16 0M12 12l4-4M5 16h14"/><circle cx="12" cy="12" r="1"/>',
-  camera:
-    '<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M8 6l1-3h6l1 3"/>',
-  reset: '<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>',
-  settings:
-    '<path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
+  cruise: iconMarkup(Gauge),
+  camera: iconMarkup(Camera),
+  reset: iconMarkup(RotateCcw),
+  settings: iconMarkup(Settings),
+  pause: iconMarkup(Pause),
 };
 const svg = (name: keyof typeof icons) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;

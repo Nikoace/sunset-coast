@@ -12,6 +12,7 @@ import { EventScheduler, type EventKind } from './encounters/events';
 import { EventVisuals } from './encounters/event-visuals';
 import { prepareGraphics } from './app/warmup';
 import { VehicleEffects } from './driving/vehicle-effects';
+import '@fontsource-variable/nunito/index.css';
 import './presentation/style.css';
 import {
   routeFromSearch,
@@ -23,6 +24,7 @@ import {
 import type { SunShadows } from './world/shadows';
 import { SceneTransition } from './app/scene-transition';
 import { FixedStops } from './encounters/stops';
+import { PostFX } from './presentation/post-processing';
 
 async function boot() {
   const rig = new CameraRig(),
@@ -83,12 +85,25 @@ async function boot() {
   let { road, world, vehicle, stops, effects, scheduler, eventVisuals } = sceneFor(
     routeFromSearch(location.search).id,
   );
+  // Optional lofi post-processing — explicit opt-in only, never tied to quality tier.
+  //   ?fx=1        → enable bloom + output (for A/B on capable hardware)
+  //   ?fx=nobloom  → enable output only (no bloom)
+  //   (default)    → plain renderer, no extra shader variants or per-frame cost
+  const fxParam = params.get('fx');
+  const postFX = new PostFX(
+    renderer,
+    world.scene,
+    rig.camera,
+    fxParam === '1' || fxParam === 'nobloom',
+    fxParam !== 'nobloom',
+  );
   function activate(scene: ReturnType<typeof buildScene>) {
     ({ road, world, vehicle, stops, effects, scheduler, eventVisuals } = scene);
     setCarSkin(car, road.route.id);
     world.scene.add(car, contactShadow, rig.camera);
     world.activate();
     world.shadows.register(world.scene);
+    postFX.setScene(world.scene, rig.camera);
   }
   activate(scenes.get(road.route.id)!);
   let mode: AppMode = 'start',
@@ -405,6 +420,7 @@ async function boot() {
     world.quality(prefs.quality);
     effects.quality(prefs.quality);
     rig.cockpit.quality(prefs.quality);
+    postFX.setSize(width, height, ratio);
     const aspect = width / height;
     if (rig.camera.aspect !== aspect) {
       rig.camera.aspect = aspect;
@@ -428,6 +444,8 @@ async function boot() {
       .then(async () => {
         world.prepareEnvironment(renderer);
         await prepareGraphics(renderer, world.scene, rig.camera);
+        // Warm the FX chain only when it is active, so the default path adds no extra render/shader work.
+        if (postFX.active) postFX.render(world.scene, rig.camera, 0);
         rig.cockpit.prepareMirrors(renderer, world.scene, vehicle.state);
       });
     graphicsPreparation = pending.finally(() => {
@@ -645,7 +663,7 @@ async function boot() {
     }
     if (mode === 'driving' && !document.hidden)
       rig.cockpit.renderMirror(renderer, world.scene, state, dt);
-    renderer.render(world.scene, rig.camera);
+    postFX.render(world.scene, rig.camera, mode === 'paused' ? 0 : dt);
   });
 }
 void boot().catch((error) => {

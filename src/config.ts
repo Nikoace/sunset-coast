@@ -77,7 +77,7 @@ export const CONFIG = {
     standardSegments: 1024,
     ecoSegments: 512,
   },
-  shadows: { distance: 220, mapSize: 1024, intensity: 0.72, direction: [150, 250, 180] },
+  shadows: { distance: 220, mapSize: 1024, intensity: 0.62, direction: [150, 250, 180] },
   events: { first: [20, 40], interval: [60, 120], retry: 5, ahead: [180, 300] },
   palette: {
     road: '#717b79',
