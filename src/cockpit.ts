@@ -442,7 +442,11 @@ export class Cockpit {
     this.mirrorClock += dt;
     if (this.mirrorClock < this.mirrorInterval) return;
     this.mirrorClock = 0;
-    this.forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
+    this.forward.set(
+      Math.sin(state.heading),
+      -Math.tan(state.groundPitch ?? 0),
+      Math.cos(state.heading),
+    );
     this.mirrorCamera.position
       .copy(state.position)
       .setY(state.position.y + 1.66)

@@ -37,7 +37,12 @@ export class CoastLighting {
   }
   update(state: VehicleState, dt = 1 / 60) {
     this.headlights.position.copy(state.position);
-    this.headlights.rotation.set(state.pitch * 0.35, state.heading, 0, 'YXZ');
+    this.headlights.rotation.set(
+      (state.groundPitch ?? 0) + state.pitch * 0.35,
+      state.heading,
+      state.groundRoll ?? 0,
+      'YXZ',
+    );
     this.selected.length = 0;
     for (const item of this.ranked) {
       item.distance = item.position.distanceToSquared(state.position);

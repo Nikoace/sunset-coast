@@ -1,0 +1,84 @@
+import { BufferGeometry, Float32BufferAttribute, MathUtils, Vector3 } from 'three';
+
+/** A periodic elevation profile with level places to stop and continuous crest transitions. */
+export function lakeElevation(fraction: number) {
+  const t = ((fraction % 1) + 1) % 1;
+  return 1.5 + 20 * (MathUtils.smoothstep(t, 0.22, 0.46) - MathUtils.smoothstep(t, 0.58, 0.82));
+}
+
+/** One triangulated height field is the authority for both the visible ground and driving. */
+export class LakeTerrain {
+  readonly step = 8;
+  readonly minX = -1400;
+  readonly minZ = -1104;
+  readonly columns = 351;
+  readonly rows = 277;
+  private heights = new Float32Array(this.columns * this.rows);
+  private normal = new Vector3(0, 1, 0);
+  private result = { height: 0, normal: this.normal };
+  constructor(project: (x: number, z: number) => { fraction: number; offset: number }) {
+    for (let z = 0; z < this.rows; z++)
+      for (let x = 0; x < this.columns; x++) {
+        const p = project(this.minX + x * this.step, this.minZ + z * this.step);
+        const land = lakeElevation(p.fraction);
+        const shore = MathUtils.smoothstep(p.offset, -150, -32);
+        const distant = MathUtils.smoothstep(p.offset, 130, 300);
+        this.heights[z * this.columns + x] = MathUtils.lerp(
+          -0.15,
+          MathUtils.lerp(land, 1.5, distant),
+          shore,
+        );
+      }
+  }
+  sample(x: number, z: number) {
+    const gx = MathUtils.clamp((x - this.minX) / this.step, 0, this.columns - 1.000001);
+    const gz = MathUtils.clamp((z - this.minZ) / this.step, 0, this.rows - 1.000001);
+    const ix = Math.floor(gx),
+      iz = Math.floor(gz),
+      fx = gx - ix,
+      fz = gz - iz,
+      i = iz * this.columns + ix;
+    const a = this.heights[i],
+      b = this.heights[i + 1],
+      c = this.heights[i + this.columns],
+      d = this.heights[i + this.columns + 1];
+    let dx: number, dz: number;
+    if (fx + fz <= 1) {
+      this.result.height = a + (b - a) * fx + (c - a) * fz;
+      dx = b - a;
+      dz = c - a;
+    } else {
+      this.result.height = d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+      dx = d - c;
+      dz = d - b;
+    }
+    this.normal.set(-dx / this.step, 1, -dz / this.step).normalize();
+    return this.result;
+  }
+  geometry() {
+    const positions = new Float32Array(this.heights.length * 3),
+      colors = new Float32Array(positions.length),
+      indices: number[] = [];
+    for (let z = 0; z < this.rows; z++)
+      for (let x = 0; x < this.columns; x++) {
+        const i = z * this.columns + x,
+          j = i * 3,
+          h = this.heights[i];
+        positions[j] = this.minX + x * this.step;
+        positions[j + 1] = h;
+        positions[j + 2] = this.minZ + z * this.step;
+        const tint = 0.95 + Math.sin(x * 1.3 + z * 2.7) * 0.035;
+        colors[j] = (0.3 + (h < 0.3 ? 0.12 : 0)) * tint;
+        colors[j + 1] = 0.42 * tint;
+        colors[j + 2] = 0.29 * tint;
+        if (x < this.columns - 1 && z < this.rows - 1)
+          indices.push(i, i + this.columns, i + 1, i + 1, i + this.columns, i + this.columns + 1);
+      }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  }
+}

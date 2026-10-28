@@ -64,7 +64,11 @@ export class VehicleEffects {
   }
   update(car: T.Group, state: VehicleState, dt: number) {
     const body = car.userData.body as T.Group;
-    body.rotation.set(state.pitch, 0, state.roll);
+    body.rotation.set(
+      state.pitch + (state.groundPitch ?? 0),
+      0,
+      state.roll + (state.groundRoll ?? 0),
+    );
     const sin = Math.sin(state.heading),
       cos = Math.cos(state.heading);
     const near = this.road.nearest(state.position, this.near);
@@ -97,6 +101,8 @@ export class VehicleEffects {
         z > 0
           ? (-state.steering * CONFIG.vehicle.steering) / (1 + Math.abs(state.speed) * 0.07)
           : 0;
+      mount.rotation.x = state.groundPitch ?? 0;
+      mount.rotation.z = state.groundRoll ?? 0;
     }
     this.resetWheels = false;
     for (const wheel of car.userData.wheels as T.Mesh[]) wheel.rotation.x = this.phase;

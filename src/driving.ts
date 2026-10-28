@@ -25,6 +25,8 @@ export interface VehicleState {
   braking: number;
   /** Cosmetic body displacement; tyre contact and collision bodies stay on analytical ground. */
   verticalOffset?: number;
+  groundPitch?: number;
+  groundRoll?: number;
 }
 export const neutralInput = (): DriveInput => ({ throttle: 0, brake: 0, steer: 0 });
 export const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -74,7 +76,7 @@ export class Vehicle {
   private readonly roll = new SuspensionSpring();
   private readonly height = new SuspensionSpring();
   private readonly near = createRoadSample();
-  private readonly surface = { height: 0, offroad: 0, sand: 0, water: 0 };
+  private readonly surface: RoadSurface = { height: 0, offroad: 0, sand: 0, water: 0 };
   private readonly lastPosition = new Vector3();
   private readonly forward = new Vec3();
   private lastSpeed = 0;
@@ -121,6 +123,8 @@ export class Vehicle {
   private copyPrevious() {
     for (const key of stateNumbers) this.previous[key] = this.state[key];
     this.previous.verticalOffset = this.state.verticalOffset;
+    this.previous.groundPitch = this.state.groundPitch;
+    this.previous.groundRoll = this.state.groundRoll;
     this.previous.position.copy(this.state.position);
     this.previous.velocity.copy(this.state.velocity);
   }
@@ -149,6 +153,8 @@ export class Vehicle {
     out.steering = MathUtils.lerp(a.steering, b.steering, t);
     out.pitch = MathUtils.lerp(a.pitch, b.pitch, t);
     out.roll = MathUtils.lerp(a.roll, b.roll, t);
+    out.groundPitch = MathUtils.lerp(a.groundPitch ?? 0, b.groundPitch ?? 0, t);
+    out.groundRoll = MathUtils.lerp(a.groundRoll ?? 0, b.groundRoll ?? 0, t);
     out.distance = MathUtils.lerp(a.distance, b.distance, t);
     const roadDelta =
       ((b.roadDistance - a.roadDistance + this.road.length * 1.5) % this.road.length) -
@@ -164,6 +170,7 @@ export class Vehicle {
   private synchronize(clearImpact = true) {
     const s = this.state;
     s.position.y = this.road.groundHeight(s.position);
+    this.groundPose();
     this.body.position.set(s.position.x, s.position.y + 0.85, s.position.z);
     this.body.quaternion.setFromEuler(0, s.heading, 0);
     this.body.velocity.set(Math.sin(s.heading) * s.speed, 0, Math.cos(s.heading) * s.speed);
@@ -204,7 +211,9 @@ export class Vehicle {
     const acceleration =
       input.throttle * c.acceleration * power -
       input.brake * (s.speed > 0.15 ? c.brake : c.acceleration * 0.55 * power);
-    s.speed += acceleration * dt;
+    const normal = surface.normal!;
+    const grade = -(normal.x * Math.sin(s.heading) + normal.z * Math.cos(s.heading)) / normal.y;
+    s.speed += (acceleration - 9.81 * grade) * dt;
     const resistance =
       Math.min(
         c.drag +
@@ -273,8 +282,15 @@ export class Vehicle {
     this.road.surfaceAt(s.position, near, surface);
     s.roadDistance = near.distance;
     s.position.y = surface.height;
+    this.groundPose();
     s.verticalOffset = this.height.update(surface.height, dt) - surface.height;
     this.remember();
+  }
+  private groundPose() {
+    const s = this.state,
+      n = this.road.surfaceAt(s.position, undefined, this.surface).normal!;
+    s.groundPitch = Math.atan2(n.x * Math.sin(s.heading) + n.z * Math.cos(s.heading), n.y);
+    s.groundRoll = Math.atan2(-(n.x * Math.cos(s.heading) - n.z * Math.sin(s.heading)), n.y);
   }
   stop() {
     this.state.speed = this.state.steering = 0;
@@ -354,7 +370,8 @@ export function cruiseInput(s: VehicleState, road: Road): DriveInput {
   const error = wanted - s.speed;
   frames.input.steer = steer;
   frames.input.throttle = MathUtils.clamp(
-    error * 0.6 + CONFIG.vehicle.drag / CONFIG.vehicle.acceleration,
+    error * 0.6 +
+      (CONFIG.vehicle.drag - 9.81 * Math.sin(s.groundPitch ?? 0)) / CONFIG.vehicle.acceleration,
     0,
     1,
   );

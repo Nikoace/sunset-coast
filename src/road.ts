@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 import { CONFIG, surfaceHeight } from './config';
 import { ROUTES, type RouteDefinition, type Region } from './routes';
+import { LakeTerrain } from './lake-terrain';
 export type { Region } from './routes';
 
 export interface RoadSample {
@@ -24,6 +25,7 @@ export interface RoadSurface {
   offroad: number;
   sand: number;
   water: number;
+  normal?: Vector3;
 }
 interface SegmentNode {
   minX: number;
@@ -40,6 +42,7 @@ function distanceToNode(x: number, z: number, node: SegmentNode) {
   return dx * dx + dz * dz;
 }
 export class Road {
+  readonly lakeTerrain?: LakeTerrain;
   readonly curve: CatmullRomCurve3;
   readonly length: number;
   readonly points: Vector3[];
@@ -76,8 +79,21 @@ export class Road {
         .normalize(),
     );
     this.index = this.buildIndex(this.points.map((_, i) => i));
-    this.bays = Array.from({ length: 15 }, (_, i) => (this.length * (i + 0.55)) / 15);
-    this.bayFrames = this.bays.map((d) => this.sample(d, CONFIG.surface.bay.offset));
+    if (route.id === 'lake') {
+      const p = new Vector3(),
+        frame = createRoadSample();
+      this.lakeTerrain = new LakeTerrain((x, z) => {
+        this.nearest(p.set(x, 0, z), frame);
+        return { fraction: frame.distance / this.length, offset: frame.offset };
+      });
+    }
+    this.bays =
+      route.id === 'lake'
+        ? route.stops.map((s) => s.fraction * this.length)
+        : Array.from({ length: 15 }, (_, i) => (this.length * (i + 0.55)) / 15);
+    this.bayFrames = this.bays.map((d) =>
+      this.sample(d, route.id === 'lake' ? -14 : CONFIG.surface.bay.offset),
+    );
   }
   wrap(distance: number) {
     return ((distance % this.length) + this.length) % this.length;
@@ -99,6 +115,8 @@ export class Road {
     out.point.addScaledVector(out.right, offset);
     out.distance = d;
     out.offset = offset;
+    if (this.lakeTerrain)
+      out.point.y = this.lakeTerrain.sample(out.point.x, out.point.z).height + 0.04;
     return out;
   }
   nearest(position: Vector3, out = createRoadSample()): RoadSample {
@@ -206,6 +224,20 @@ export class Road {
     out.offroad = MathUtils.smoothstep(pavementDistance, 0, transition);
     out.sand = MathUtils.smoothstep(offset, surface.landEdge, surface.landEdge + transition);
     out.water = MathUtils.smoothstep(offset, surface.sandEdge, surface.shallowsEdge);
+    out.normal ??= new Vector3();
+    if (this.lakeTerrain) {
+      const terrain = this.lakeTerrain.sample(position.x, position.z);
+      out.normal.copy(terrain.normal);
+      out.height =
+        terrain.height +
+        (inBay || Math.abs(offset) <= CONFIG.road.width / 2
+          ? 0.04
+          : Math.abs(offset) <= surface.shoulderHalfWidth
+            ? 0.01
+            : 0);
+      out.sand = 0;
+      out.water = 1 - MathUtils.smoothstep(terrain.height, -0.12, 0.03);
+    } else out.normal.set(0, 1, 0);
     return out;
   }
 }

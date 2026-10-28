@@ -20,6 +20,7 @@ import {
   type PropCollider,
 } from './coastal-props';
 import { terrainMaterial } from './surface-textures';
+import { LakeScenery } from './lake-scenery';
 
 function strip(
   road: Road,
@@ -261,11 +262,28 @@ export class World {
     houses: number;
   };
   private readonly contacts = new GroundContacts();
-  private sea: Ocean;
+  private sea?: Ocean;
+  readonly lake?: LakeScenery;
   constructor(
     readonly road: Road,
     camera: T.PerspectiveCamera,
   ) {
+    if (road.route.id === 'lake') {
+      const s = this.scene;
+      s.background = new T.Color('#b9d2ce');
+      s.fog = new T.Fog('#bdcfbe', 250, 1400);
+      s.add(new T.HemisphereLight('#e6f1de', '#5a7264', 2.3));
+      this.shadows = new SunShadows(camera, s);
+      this.lighting = new CoastLighting(s);
+      this.lake = new LakeScenery(road, this.physics, this.contacts, this.lighting);
+      s.environment = this.lake.environment;
+      s.environmentIntensity = 0.4;
+      s.add(this.lake.group, this.contacts.build());
+      this.landscape = { planting: this.lake.planting, beachAreas: 0, boardwalks: 1, houses: 1 };
+      this.staticBatches = batchStaticMeshes(this.lake.group);
+      this.shadows.register(s);
+      return;
+    }
     const surface = CONFIG.surface;
     const s = this.scene,
       rand = seedrandom('sunset-coast-landscape-v1');
@@ -555,11 +573,12 @@ export class World {
   }
   quality(quality: Quality) {
     this.contacts.quality(quality);
-    this.sea.quality(quality);
+    this.sea?.quality(quality);
     this.lighting.quality(quality);
   }
   update(dt: number, state?: VehicleState) {
-    this.sea.update(dt);
+    this.sea?.update(dt);
+    this.lake?.update(dt);
     this.shadows.update();
     if (state) this.lighting.update(state, dt);
   }
