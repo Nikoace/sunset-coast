@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { Road } from '../src/road';
+import { Road } from '../src/world/road';
 import { CONFIG } from '../src/config';
 
 describe('indexed road distances', () => {

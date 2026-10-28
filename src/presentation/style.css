@@ -59,6 +59,13 @@ button:hover {
   inset: 0;
   pointer-events: none;
 }
+.scene-transition {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 #app button,
 #app a,
 #app input,
@@ -867,4 +874,74 @@ body[data-camera='cockpit'] .route-card {
     top: 88px;
     right: 22px;
   }
+}
+.route-picker {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0 12px;
+  max-width: 420px;
+}
+.route-picker button {
+  flex: 1;
+  text-align: left;
+  border: 1px solid #f4e3bd55;
+  border-radius: 12px;
+  padding: 12px;
+  background: #203c3659;
+  color: inherit;
+  cursor: pointer;
+}
+.route-picker button[aria-pressed='true'] {
+  background: #f5d9a82b;
+  border-color: #f4d9aa;
+}
+.route-picker strong,
+.route-picker small {
+  display: block;
+}
+.route-picker small {
+  font-size: 10px;
+  margin-top: 6px;
+  opacity: 0.75;
+}
+.time-settings {
+  border-top: 1px solid #81938555;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.time-settings output {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.time-settings p {
+  font-size: 11px;
+  opacity: 0.7;
+  margin: 10px 0;
+}
+.time-presets {
+  display: flex;
+  gap: 8px;
+}
+.time-presets button {
+  flex: 1;
+  border: 1px solid #95a28e66;
+  border-radius: 8px;
+  padding: 7px;
+  color: inherit;
+  background: #8ca28f22;
+  cursor: pointer;
+}
+.settings {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.time-settings label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.time-settings input[type='range'] {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
 }

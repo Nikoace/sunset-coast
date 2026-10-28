@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Road } from '../src/road';
-import { Vehicle, FixedStepper, cruiseInput, chooseInput, wrapAngle } from '../src/driving';
+import { Road } from '../src/world/road';
+import { Vehicle, FixedStepper, cruiseInput, chooseInput, wrapAngle } from '../src/driving/driving';
 import { CONFIG } from '../src/config';
 
 describe('driving contracts', () => {

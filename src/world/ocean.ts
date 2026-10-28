@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { CONFIG, type Quality } from './config';
+import { CONFIG, type Quality } from '../config';
 import { Road } from './road';
 
 /** Dense shore rings, sparse horizon rings: geometry follows the existing coastline. */
@@ -38,7 +38,7 @@ export function oceanGeometry(road: Road, segments: number, rings: readonly numb
 }
 
 /** Periodic wave slopes avoid image downloads and seams in the normal map. */
-function rippleNormals() {
+export function rippleNormals() {
   const size = 128,
     data = new Uint8Array(size * size * 4);
   const harmonics = [
@@ -76,7 +76,7 @@ function rippleNormals() {
 }
 
 /** Static dusk environment, filtered by Three's built-in PMREM cache at startup. */
-function duskEnvironment() {
+export function duskEnvironment() {
   const width = 256,
     height = 128,
     data = new Uint16Array(width * height * 4);

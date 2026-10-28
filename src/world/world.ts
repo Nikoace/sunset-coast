@@ -1,14 +1,14 @@
 import * as T from 'three';
 import seedrandom from 'seedrandom';
 import { Road } from './road';
-import { CONFIG, SURFACE_BANDS, type Quality } from './config';
+import { CONFIG, SURFACE_BANDS, type Quality } from '../config';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, material } from './models';
 import { SunShadows, GroundContacts, enableObjectShadows } from './shadows';
 import { Ocean } from './ocean';
-import { DrivingPhysics } from './physics';
+import { DrivingPhysics } from '../driving/physics';
 import { CoastLighting } from './lighting';
-import type { VehicleState } from './driving';
+import type { VehicleState } from '../driving/driving';
 import { coastalPlanting, vegetationInstances, plantCollision } from './coastal-vegetation';
 import {
   beachUmbrella,
@@ -20,6 +20,8 @@ import {
   type PropCollider,
 } from './coastal-props';
 import { terrainMaterial } from './surface-textures';
+import { LakeScenery } from './lake-scenery';
+import { CycleSky, DayNightClock, daylight } from './day-night';
 
 function strip(
   road: Road,
@@ -261,11 +263,33 @@ export class World {
     houses: number;
   };
   private readonly contacts = new GroundContacts();
-  private sea: Ocean;
+  private sea?: Ocean;
+  readonly lake?: LakeScenery;
+  readonly clock?: DayNightClock;
+  private sky?: CycleSky;
   constructor(
     readonly road: Road,
     camera: T.PerspectiveCamera,
+    sharedShadows?: SunShadows,
   ) {
+    if (road.route.id === 'lake') {
+      const s = this.scene;
+      s.background = new T.Color('#b9d2ce');
+      s.fog = new T.Fog('#bdcfbe', 250, 1400);
+      const hemisphere = new T.HemisphereLight('#e6f1de', '#5a7264', 2.3);
+      s.add(hemisphere);
+      this.shadows = sharedShadows ?? new SunShadows(camera, s);
+      this.lighting = new CoastLighting(s);
+      this.lake = new LakeScenery(road, this.physics, this.contacts, this.lighting);
+      this.clock = new DayNightClock(road.route.initialHour);
+      this.sky = new CycleSky(this.clock, s, this.shadows, hemisphere, this.lake.waterMaterial);
+      s.environmentIntensity = 0.4;
+      s.add(this.lake.group, this.contacts.build());
+      this.landscape = { planting: this.lake.planting, beachAreas: 0, boardwalks: 1, houses: 1 };
+      this.staticBatches = batchStaticMeshes(this.lake.group);
+      this.shadows.register(s);
+      return;
+    }
     const surface = CONFIG.surface;
     const s = this.scene,
       rand = seedrandom('sunset-coast-landscape-v1');
@@ -273,7 +297,7 @@ export class World {
     s.background = new T.Color('#d3b5a8');
     s.fog = new T.Fog('#cdb8a8', 220, 1050);
     s.add(new T.HemisphereLight('#fff0ce', '#657e7a', 2.5));
-    this.shadows = new SunShadows(camera, s);
+    this.shadows = sharedShadows ?? new SunShadows(camera, s);
     const sky = new T.Mesh(
       new T.SphereGeometry(5000, 24, 16),
       new T.ShaderMaterial({
@@ -554,13 +578,39 @@ export class World {
     this.shadows.register(s);
   }
   quality(quality: Quality) {
+    this.sky?.quality(quality);
     this.contacts.quality(quality);
-    this.sea.quality(quality);
+    this.sea?.quality(quality);
     this.lighting.quality(quality);
   }
+  activate() {
+    this.shadows.attach(this.scene);
+    if (this.sky) this.sky.update(0);
+    else {
+      this.shadows.csm.lightDirection
+        .set(...CONFIG.shadows.direction)
+        .normalize()
+        .negate();
+      for (const light of this.shadows.csm.lights) {
+        light.color.set('#ffe1ad');
+        light.intensity = 2.3;
+        light.shadow.normalBias = 0.015;
+      }
+    }
+  }
   update(dt: number, state?: VehicleState) {
-    this.sea.update(dt);
+    this.sky?.update(dt);
+    if (this.clock) {
+      const night = 1 - daylight(this.clock.hour);
+      this.lighting.night = 0.15 + 0.85 * night;
+      for (const window of this.lake!.windows) window.emissiveIntensity = 0.08 + night * 1.8;
+    }
+    this.sea?.update(dt);
+    this.lake?.update(dt);
     this.shadows.update();
     if (state) this.lighting.update(state, dt);
+  }
+  prepareEnvironment(renderer: T.WebGLRenderer) {
+    this.sky?.renderEnvironment(renderer);
   }
 }

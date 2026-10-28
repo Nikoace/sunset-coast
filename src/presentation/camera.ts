@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { type CameraMode } from './config';
-import { type VehicleState } from './driving';
+import { type CameraMode } from '../config';
+import { type VehicleState } from '../driving/driving';
 import { Cockpit } from './cockpit';
 export class CameraRig {
   readonly camera = new T.PerspectiveCamera(57, 1, 0.1, 10000);
@@ -32,7 +32,11 @@ export class CameraRig {
     dt: number,
     rest: { position: T.Vector3; target: T.Vector3 } | null = null,
   ) {
-    const forward = this.forward.set(Math.sin(state.heading), 0, Math.cos(state.heading)),
+    const forward = this.forward.set(
+        Math.sin(state.heading),
+        -Math.tan(state.groundPitch ?? 0),
+        Math.cos(state.heading),
+      ),
       p = state.position;
     const targetPosition = this.targetPosition.copy(p),
       targetLook = this.targetLook.copy(p);
@@ -42,10 +46,14 @@ export class CameraRig {
       targetLook.copy(rest.target);
     } else if (mode === 'cockpit') {
       targetPosition.addScaledVector(forward, 0.25).setY(p.y + 1.62);
-      targetLook.addScaledVector(forward, 35).setY(p.y + 1.7 - state.pitch * 10);
+      targetLook
+        .addScaledVector(forward, 35)
+        .setY(p.y + 1.7 - state.pitch * 10 - Math.tan(state.groundPitch ?? 0) * 35);
     } else {
       targetPosition.addScaledVector(forward, -10.8).setY(p.y + 4.6);
-      targetLook.addScaledVector(forward, 11).setY(p.y + 1.35);
+      targetLook
+        .addScaledVector(forward, 11)
+        .setY(p.y + 1.35 - Math.tan(state.groundPitch ?? 0) * 11);
     }
     const alpha = this.initialized ? 1 - Math.exp(-dt * (mode === 'cockpit' ? 20 : 9)) : 1;
     this.position.lerp(targetPosition, alpha);

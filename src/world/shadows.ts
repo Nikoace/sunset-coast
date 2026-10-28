@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
-import { CONFIG, type Quality } from './config';
+import { CONFIG, type Quality } from '../config';
+import { composeShaderHooks } from './shader-hooks';
 
 /** Official cascades supply distance fading and texel-stable camera tracking. */
 export class SunShadows {
@@ -39,11 +40,18 @@ export class SunShadows {
       if (!(object instanceof T.Mesh)) return;
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         if (!(material instanceof T.MeshStandardMaterial) || this.materials.has(material)) continue;
+        const appearance = material.onBeforeCompile;
         this.csm.setupMaterial(material);
+        material.onBeforeCompile = composeShaderHooks(material.onBeforeCompile, appearance);
         material.needsUpdate = true;
         this.materials.add(material);
       }
     });
+  }
+  /** Materials keep one CSM owner while its fixed light pool follows the active scene. */
+  attach(scene: T.Scene) {
+    this.csm.parent = scene;
+    for (const light of this.csm.lights) scene.add(light, light.target);
   }
   resize() {
     this.csm.updateFrustums();

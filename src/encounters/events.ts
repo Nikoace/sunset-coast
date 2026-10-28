@@ -1,15 +1,16 @@
 import { Vector3 } from 'three';
-import { Road, type Region } from './road';
-import type { VehicleState } from './driving';
-import { CONFIG } from './config';
+import { Road, type Region } from '../world/road';
+import type { VehicleState } from '../driving/driving';
+import { CONFIG } from '../config';
 
-export type EventKind = 'dolphins' | 'birds' | 'sailboat' | 'coffee' | 'lookout';
+export type EventKind = 'dolphins' | 'birds' | 'sailboat' | 'coffee' | 'lookout' | 'fireflies';
 export interface EventDefinition {
   kind: EventKind;
   title: string;
   weight: number;
   regions: Region[];
   interactive: boolean;
+  hours?: readonly [number, number];
 }
 export const EVENT_DEFINITIONS: EventDefinition[] = [
   {
@@ -48,6 +49,32 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     interactive: true,
   },
 ];
+const LAKE_EVENTS: EventDefinition[] = [
+  {
+    kind: 'birds',
+    title: '湖上的鸟群，正迎着光飞过',
+    weight: 1,
+    regions: ['cabin', 'reeds', 'forest', 'ridge', 'dock'],
+    interactive: false,
+    hours: [6, 19],
+  },
+  {
+    kind: 'fireflies',
+    title: '林间有几点萤火，慢慢亮起来',
+    weight: 1,
+    regions: ['cabin', 'reeds', 'forest', 'ridge', 'dock'],
+    interactive: false,
+    hours: [19, 6],
+  },
+];
+export function eventDefinitions(road: Road) {
+  return road.route.id === 'lake' ? LAKE_EVENTS : EVENT_DEFINITIONS;
+}
+export function eventAllowed(definition: EventDefinition, hour: number) {
+  if (!definition.hours) return true;
+  const [start, end] = definition.hours;
+  return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+}
 export interface Encounter {
   kind: EventKind;
   title: string;
@@ -70,9 +97,11 @@ export class EventScheduler {
     readonly road: Road,
     private random: () => number,
     readonly timeScale = 1,
+    private definitions = eventDefinitions(road),
+    private hour: () => number = () => 8,
   ) {
     const count = Math.ceil(road.length / 5);
-    for (const definition of EVENT_DEFINITIONS) {
+    for (const definition of this.definitions) {
       const anchors = definition.interactive
         ? [...road.bays]
         : Array.from({ length: count }, (_, i) => (i * road.length) / count);
@@ -106,7 +135,13 @@ export class EventScheduler {
     return result;
   }
   private create(definition: EventDefinition, anchor: number) {
-    const offset = definition.interactive ? 14 : definition.kind === 'birds' ? 10 : 95;
+    const offset = definition.interactive
+      ? 14
+      : definition.kind === 'fireflies'
+        ? 28
+        : definition.kind === 'birds'
+          ? 10
+          : 95;
     this.active = {
       kind: definition.kind,
       title: definition.title,
@@ -121,6 +156,16 @@ export class EventScheduler {
   }
   update(dt: number, state: VehicleState, paused: boolean, visible: boolean) {
     if (!this.enabled || paused) return;
+    if (
+      this.active &&
+      !eventAllowed(
+        this.definitions.find((d) => d.kind === this.active!.kind)!,
+        this.hour(),
+      )
+    ) {
+      this.finish();
+      return;
+    }
     if (this.active) {
       this.active.age += dt;
       const passed = this.road.ahead(this.active.anchorDistance, state.roadDistance);
@@ -134,7 +179,9 @@ export class EventScheduler {
     }
     this.remaining -= dt * this.timeScale;
     if (this.remaining > 0) return;
-    const candidates = EVENT_DEFINITIONS.filter((def) => !this.history.includes(def.kind))
+    const eligible = this.definitions.filter((def) => eventAllowed(def, this.hour()));
+    const fresh = eligible.filter((def) => !this.history.includes(def.kind));
+    const candidates = (fresh.length ? fresh : eligible)
       .map((def) => ({ def, anchors: this.anchors(def, state.roadDistance, false) }))
       .filter((c) => c.anchors.length);
     if (!candidates.length) {
@@ -157,7 +204,7 @@ export class EventScheduler {
     );
   }
   force(kind: EventKind, state: VehicleState) {
-    const definition = EVENT_DEFINITIONS.find((e) => e.kind === kind);
+    const definition = this.definitions.find((e) => e.kind === kind);
     if (!definition) return;
     const anchors = this.anchors(definition, state.roadDistance, true);
     if (anchors.length) this.create(definition, anchors[0]);
@@ -165,6 +212,11 @@ export class EventScheduler {
   finish() {
     this.active = null;
     this.remaining = this.range(CONFIG.events.interval);
+  }
+  restart() {
+    this.active = null;
+    this.history = [];
+    this.remaining = this.range(CONFIG.events.first);
   }
   setEnabled(enabled: boolean) {
     this.enabled = enabled;

@@ -1,10 +1,11 @@
 import * as T from 'three';
-import { CONFIG, type Quality } from './config';
-import type { VehicleState } from './driving';
+import { CONFIG, type Quality } from '../config';
+import type { VehicleState } from '../driving/driving';
 type Lamp = { position: T.Vector3; distance: number };
 
 /** Fixed light counts avoid shader recompilation as street lamps enter the view. */
 export class CoastLighting {
+  night = 1;
   readonly headlights = new T.Group();
   readonly streetlights: T.PointLight[] = [];
   readonly lamps: T.Vector3[] = [];
@@ -36,8 +37,15 @@ export class CoastLighting {
     this.activeSlots = quality === 'eco' ? 2 : CONFIG.lighting.streetlightSlots;
   }
   update(state: VehicleState, dt = 1 / 60) {
+    for (const beam of this.headlights.children)
+      if (beam instanceof T.SpotLight) beam.intensity = CONFIG.lighting.headlight * this.night;
     this.headlights.position.copy(state.position);
-    this.headlights.rotation.set(state.pitch * 0.35, state.heading, 0, 'YXZ');
+    this.headlights.rotation.set(
+      (state.groundPitch ?? 0) + state.pitch * 0.35,
+      state.heading,
+      state.groundRoll ?? 0,
+      'YXZ',
+    );
     this.selected.length = 0;
     for (const item of this.ranked) {
       item.distance = item.position.distanceToSquared(state.position);
@@ -70,7 +78,8 @@ export class CoastLighting {
       const target =
         i < this.activeSlots && this.selected.includes(lamp)
           ? CONFIG.lighting.streetlight *
-            (1 - T.MathUtils.smoothstep(Math.sqrt(lamp.distance), 32, 65))
+            (1 - T.MathUtils.smoothstep(Math.sqrt(lamp.distance), 32, 65)) *
+            this.night
           : 0;
       light.intensity = T.MathUtils.damp(light.intensity, target, 10, dt);
       if (target === 0 && light.intensity < 0.05) light.intensity = 0;

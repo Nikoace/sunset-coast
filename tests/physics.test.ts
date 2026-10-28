@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
-import { Road } from '../src/road';
-import { Vehicle, neutralInput } from '../src/driving';
-import { DrivingPhysics } from '../src/physics';
+import { Road } from '../src/world/road';
+import { Vehicle, neutralInput } from '../src/driving/driving';
+import { DrivingPhysics } from '../src/driving/physics';
 import { CONFIG } from '../src/config';
 
 const road = new Road();

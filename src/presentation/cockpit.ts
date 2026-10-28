@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { clockText } from '../world/day-night';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Quality } from './config';
-import type { VehicleState } from './driving';
+import type { Quality } from '../config';
+import type { VehicleState } from '../driving/driving';
 
 export function cockpitReadings(state: VehicleState, cruise: boolean) {
   return {
@@ -93,6 +94,8 @@ export class Cockpit {
   private readonly rpmNeedle = new T.Group();
   readonly instrumentTexture: T.CanvasTexture;
   private readonly readout: T.CanvasTexture;
+  private readonly radioTexture: T.CanvasTexture;
+  private clockKey = '18:42';
   private readonly instruments = new T.Group();
   private readonly console = new T.Group();
   private readonly shifter = new T.Group();
@@ -247,7 +250,7 @@ export class Cockpit {
     this.console.name = 'Centre console';
     this.console.position.set(0.37, -0.52, -1.235);
     this.console.add(meshBox(0.54, 0.34, 0.1, '#ad9169', 0, 0, -0.02, true));
-    const radio = canvasTexture(512, 256, (ctx) => {
+    const radio = (this.radioTexture = canvasTexture(512, 256, (ctx) => {
       ctx.fillStyle = '#263c33';
       ctx.fillRect(0, 0, 512, 256);
       ctx.strokeStyle = '#b7a67e';
@@ -263,7 +266,7 @@ export class Cockpit {
       ctx.fillText('SLOW LIVING       •       OFF', 256, 178);
       ctx.fillStyle = '#7f9179';
       for (let i = 0; i < 32; i++) ctx.fillRect(32 + i * 14, 212, 1, i % 4 ? 9 : 17);
-    });
+    }));
     const radioFace = new T.Mesh(
       new T.PlaneGeometry(0.36, 0.18),
       new T.MeshBasicMaterial({ map: radio, toneMapped: false }),
@@ -442,7 +445,11 @@ export class Cockpit {
     this.mirrorClock += dt;
     if (this.mirrorClock < this.mirrorInterval) return;
     this.mirrorClock = 0;
-    this.forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
+    this.forward.set(
+      Math.sin(state.heading),
+      -Math.tan(state.groundPitch ?? 0),
+      Math.cos(state.heading),
+    );
     this.mirrorCamera.position
       .copy(state.position)
       .setY(state.position.y + 1.66)
@@ -464,6 +471,20 @@ export class Cockpit {
       renderer.shadowMap.autoUpdate = shadows;
       this.root.visible = visible;
     }
+  }
+  updateClock(hour: number) {
+    const text = clockText(hour);
+    if (text === this.clockKey) return;
+    this.clockKey = text;
+    const canvas = this.radioTexture.image as HTMLCanvasElement,
+      ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#263c33';
+    ctx.fillRect(150, 78, 212, 62);
+    ctx.fillStyle = '#d4c18a';
+    ctx.textAlign = 'center';
+    ctx.font = '46px monospace';
+    ctx.fillText(text, 256, 128);
+    this.radioTexture.needsUpdate = true;
   }
   prepareMirrors(renderer: T.WebGLRenderer, scene: T.Scene, state: VehicleState) {
     const visible = this.root.visible,

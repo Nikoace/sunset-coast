@@ -1,6 +1,6 @@
 import { Body, Box, Cylinder, SAPBroadphase, Vec3, World } from 'cannon-es';
 import { Vector3 } from 'three';
-import { CONFIG } from './config';
+import { CONFIG } from '../config';
 
 /** Planar rigid bodies keep the relaxed driving controls and use real contact impulses. */
 export class DrivingPhysics {

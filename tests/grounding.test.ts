@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, Mesh, Vector3 } from 'three';
-import { Road } from '../src/road';
-import { Vehicle, neutralInput } from '../src/driving';
-import { carModel } from '../src/models';
+import { Road } from '../src/world/road';
+import { Vehicle, neutralInput } from '../src/driving/driving';
+import { carModel } from '../src/world/models';
 
 describe('vehicle ground contact', () => {
   it('places tire geometry at the same height as the road surface', () => {

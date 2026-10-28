@@ -6,10 +6,10 @@ import {
   vegetationInstances,
   vegetationModel,
   type VegetationKind,
-} from '../src/coastal-vegetation';
-import { beachUmbrella, seasideHouse, type PropCollider } from '../src/coastal-props';
-import { Road } from '../src/road';
-import { carModel } from '../src/models';
+} from '../src/world/coastal-vegetation';
+import { beachUmbrella, seasideHouse, type PropCollider } from '../src/world/coastal-props';
+import { Road } from '../src/world/road';
+import { carModel } from '../src/world/models';
 
 afterEach(() => vi.unstubAllGlobals());
 describe('coastal landscape placement and geometry', () => {
